@@ -1,0 +1,1139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Ultimate Timeline Architecture Studio</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        :root { --bg-main: #f8f9fa; --toolbar-bg: #1e272e; --text-light: #f1f2f6; --accent-blue: #1e90ff; --axis-color: #2f3542; }
+        body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background-color: var(--bg-main); display: flex; flex-direction: column; height: 100vh; overflow: hidden; user-select: none; }
+        
+        /* TOOLBAR */
+        #toolbar { background-color: var(--toolbar-bg); padding: 10px 20px; display: flex; align-items: center; gap: 15px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); z-index: 1000; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; white-space: nowrap; }
+        .toolbar-group { display: flex; align-items: center; gap: 6px; border-right: 1px solid #57606f; padding-right: 15px; }
+        .toolbar-group:last-child { border-right: none; margin-left: auto; }
+        
+        button { padding: 8px 14px; border: none; border-radius: 6px; background-color: #353b48; color: var(--text-light); font-weight: 500; font-size: 13px; cursor: pointer; transition: all 0.2s; }
+        button:hover { background-color: #57606f; }
+        .btn-success { background-color: #2ed573; color: #1e272e; font-weight: bold; } .btn-success:hover { background-color: #26af56; }
+        .active-btn { background-color: var(--accent-blue); color: white; box-shadow: 0 0 10px rgba(30, 144, 255, 0.4); pointer-events: none; }
+        .btn-warning { background-color: #ffa502; color: #1e272e; font-weight: bold; } .btn-warning:hover { background-color: #e69500; }
+        .btn-purple { background-color: #9b59b6; color: white; font-weight: bold; } .btn-purple:hover { background-color: #8e44ad; }
+        .btn-theme { background-color: #00cec9; color: #1e272e; font-weight: bold; } .btn-theme:hover { background-color: #00b8b2; }
+        
+        /* WORKSPACE */
+        #canvas-container { flex-grow: 1; position: relative; overflow: auto; background-color: #e4e7eb; outline: none; }
+        #canvas-board { position: absolute; top: 0; left: 0; width: 8000px; height: 8000px; background-color: #ffffff; transform-origin: 0 0; transition: background 0.3s; }
+        .alignment-grid { background-size: 30px 30px; background-image: linear-gradient(to right, #f1f2f6 1px, transparent 1px), linear-gradient(to bottom, #f1f2f6 1px, transparent 1px); }
+        
+        /* MARQUEE SELECTION */
+        #marquee-box { position: absolute; border: 1px dashed #1e90ff; background: rgba(30, 144, 255, 0.15); z-index: 10000; display: none; pointer-events: none; }
+
+        /* CENTRAL AXIS & RULER */
+        #central-axis { position: absolute; background-color: var(--axis-color); z-index: 5; border-radius: 2px; }
+        .year-marker { position: absolute; background-color: var(--axis-color); z-index: 6; pointer-events: none; }
+        .year-label { position: absolute; font-weight: bold; color: #7f8c8d; font-size: 14px; pointer-events: none; z-index: 6; }
+        .guideline { position: absolute; pointer-events: none; z-index: 2; }
+        
+        /* SVG LAYER */
+        #svg-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 7; }
+
+        /* PAPER TRACE UI */
+        #paper-trace-panel { position: absolute; top: 80px; left: 20px; background: #ffffff; padding: 12px 16px; border-radius: 8px; box-shadow: 0 8px 25px rgba(0,0,0,0.25); z-index: 10000; font-size: 12px; color: #2f3542; border: 1px solid #ced6e0; display: flex; flex-direction: column; gap: 10px; width: 240px; transition: opacity 0.2s ease; }
+        #paper-trace-panel-header { font-weight: bold; font-size: 13px; border-bottom: 1px solid #f1f2f6; padding-bottom: 8px; margin-bottom: 4px; display: flex; justify-content: space-between; cursor: move; user-select: none; }
+        .paper-control-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+        .paper-control-row select, .paper-control-row input[type="range"] { flex-grow: 1; }
+        
+        #paper-guide-box { position: absolute; top: 100px; left: 100px; border: 3px dashed #1e90ff; background: rgba(30, 144, 255, 0.05); z-index: 9995; pointer-events: none; display: none; }
+        #paper-guide-header { position: absolute; top: -25px; left: -3px; right: -3px; height: 25px; background: rgba(30, 144, 255, 0.9); color: white; display: flex; align-items: center; padding: 0 10px; font-weight: bold; font-size: 12px; pointer-events: auto; cursor: move; border-radius: 4px 4px 0 0; }
+        #paper-guide-resizer { position: absolute; bottom: 0; right: 0; width: 25px; height: 25px; background: #1e90ff; color: white; opacity: 1.0; pointer-events: auto; cursor: se-resize; display: flex; align-items: flex-end; justify-content: flex-end; padding: 4px; box-sizing: border-box; border-radius: 0 0 4px 0; }
+        #paper-guide-resizer::after { content: '↘'; font-size: 14px; pointer-events: none; }
+        
+        /* CARD ARCHITECTURE */
+        .timeline-card, .editable-title { position: absolute; cursor: move; display: flex; flex-direction: column; box-sizing: border-box; padding: 4px 8px; border-radius: 6px; overflow: hidden; z-index: 10; transition: outline 0.1s; }
+        .timeline-card { box-shadow: 0 4px 10px rgba(0,0,0,0.2); }
+        .editable-title { font-weight: 900; letter-spacing: 2px; z-index: 20; outline: none; border: 2px solid transparent; }
+        
+        .timeline-card .date-banner { font-size: 10px; font-weight: bold; opacity: 0.8; margin-bottom: 2px; border-bottom: 1px solid rgba(255,255,255,0.3); padding-bottom: 2px; letter-spacing: 1px; text-transform: uppercase; padding-right: 18px; }
+        .timeline-card .rich-content, .editable-title .rich-content { pointer-events: none; line-height: 1.25; width: 100%; height: 100%; overflow: visible; white-space: normal; word-break: break-word; }
+        .timeline-card .rich-content ul, .editable-title .rich-content ul { margin: 4px 0 4px 14px; padding: 0; }
+        
+        .selected { outline: 3px solid #ffa502 !important; box-shadow: 0 0 15px rgba(255, 165, 2, 0.6) !important; z-index: 9999 !important; }
+        
+        .custom-resizer { position: absolute; bottom: 0; right: 0; width: 15px; height: 15px; cursor: se-resize; z-index: 50; display: flex; align-items: flex-end; justify-content: flex-end; padding: 1px; box-sizing: border-box; border-radius: 0 0 6px 0; }
+        .custom-resizer:hover { background: rgba(255, 255, 255, 0.4); }
+        .custom-resizer::after { content: '↘'; font-size: 10px; color: inherit; pointer-events: none; opacity: 0.8; }
+        
+        .explicit-edit-btn { position: absolute; top: 4px; right: 4px; width: 18px; height: 18px; background: rgba(0,0,0,0.3); color: white; border-radius: 4px; display: flex; justify-content: center; align-items: center; font-size: 10px; cursor: pointer; z-index: 60; opacity: 0.6; transition: 0.2s; }
+        .explicit-edit-btn:hover { background: #ffa502; opacity: 1; }
+        .editable-title .explicit-edit-btn { background: rgba(0,0,0,0.1); color: #2f3542; }
+        .editable-title .explicit-edit-btn:hover { background: #1e90ff; color: white; }
+
+        /* DRAGGABLE MODAL ARCHITECTURE */
+        .modal-mask { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.2); z-index: 9998; }
+        .floating-panel { display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: #ffffff; border-radius: 10px; box-shadow: 0 15px 35px rgba(0,0,0,0.3); z-index: 10000; width: 480px; border: 1px solid #ced6e0; display: flex; flex-direction: column; overflow: hidden; }
+        .panel-header { background: #2f3542; color: white; padding: 12px 20px; font-weight: bold; cursor: move; user-select: none; font-size: 14px; display: flex; justify-content: space-between; }
+        .panel-body { padding: 20px; max-height: 80vh; overflow-y: auto; }
+        
+        /* RICH TEXT TOOLBAR */
+        .rt-toolbar { display: flex; gap: 5px; margin-bottom: 5px; background: #f1f2f6; padding: 5px; border-radius: 4px; border: 1px solid #ced6e0; flex-wrap: wrap; }
+        .rt-toolbar button { background: white; color: #2f3542; border: 1px solid #bdc3c7; padding: 4px 8px; font-size: 12px; border-radius: 3px; cursor: pointer; }
+        .rt-toolbar button:hover { background: #e0e6ed; }
+        .rt-editor { width: 100%; height: 120px; border: 1px solid #ced6e0; border-radius: 6px; padding: 10px; overflow-y: auto; font-size: 13px; box-sizing: border-box; outline: none; margin-bottom: 15px; }
+        .rt-editor:focus { border-color: #1e90ff; }
+        
+        .settings-grid { display: grid; grid-template-columns: 140px 1fr; gap: 12px; align-items: center; margin-bottom: 15px; padding-bottom: 15px; border-bottom: 1px solid #f1f2f6; }
+        .settings-grid:last-of-type { border-bottom: none; }
+        .settings-grid label { font-size: 11px; text-transform: uppercase; font-weight: bold; color: #57606f; margin: 0; }
+        .settings-grid input[type="number"], .settings-grid input[type="text"], .settings-grid input[type="color"], .settings-grid select { width: 100%; height: 35px; border: 1px solid #ced6e0; border-radius: 4px; padding: 4px; box-sizing: border-box; font-family: inherit; }
+        .settings-grid input[type="range"] { width: 100%; cursor: pointer; }
+        
+        .date-inputs { display: flex; gap: 5px; width: 100%; }
+        .date-inputs input { flex: 1; text-align: center; }
+
+        .panel-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 10px; }
+        .btn-danger { background-color: #ff4757; color: white; margin-right: auto; }
+        
+        .section-title { font-size: 11px; font-weight: bold; color: #1e90ff; text-transform: uppercase; margin-bottom: 10px; border-bottom: 1px solid #1e90ff; padding-bottom: 4px; }
+        
+        #batch-notice { display: none; background: #e3f2fd; color: #0984e3; padding: 10px; border-radius: 4px; font-weight: bold; font-size: 12px; margin-bottom: 15px; border: 1px solid #74b9ff; }
+    </style>
+</head>
+<body>
+    <div id="toolbar">
+        <div class="toolbar-group">
+            <button class="active-btn">🖱️ Marquee | Shift+Pan</button>
+            <button onclick="togglePaperPanel()">📄 Paper UI</button>
+        </div>
+        <div class="toolbar-group">
+            <button onclick="spawnNode('timeline')" style="color:#2ed573;">➕ Bracket</button>
+            <button onclick="spawnNode('text')" style="color:#ffa502;">➕ Text</button>
+            <button onclick="spawnNode('title')" style="color:#e84393;">➕ Title</button>
+        </div>
+        <div class="toolbar-group">
+            <button onclick="forceEditSelection()" class="btn-warning">✏️ Edit</button>
+            <button onclick="openAxisSettings()" style="background:#8e44ad;">⚙️ Axis</button>
+            <button onclick="openThemePanel()" class="btn-theme">🎨 Color Themes</button>
+        </div>
+        <div class="toolbar-group">
+            <button onclick="triggerUndo()" title="Ctrl+Z">↩ Undo</button>
+            <button class="btn-danger" onclick="deleteSelectedItems()" title="Delete Key">🗑️ Del</button>
+        </div>
+        <div class="toolbar-group">
+            <button onclick="setZoom(0.1)">🔍+</button>
+            <button onclick="setZoom(-0.1)">🔍-</button>
+        </div>
+        <div class="toolbar-group">
+            <button id="btn-layout-toggle" class="btn-purple" onclick="toggleLayoutMode()">🔄 Vertical Mode</button>
+            <button class="btn-success" onclick="openExportPortal()">📸 Export</button>
+        </div>
+    </div>
+
+    <div id="canvas-container" tabindex="0">
+        <div id="canvas-board" class="alignment-grid">
+            <div id="central-axis"></div>
+            <svg id="svg-layer"></svg>
+            <div id="paper-guide-box">
+                <div id="paper-guide-header"><span id="paper-guide-title">A4 - Portrait</span></div>
+                <div id="paper-guide-resizer"></div>
+            </div>
+            <div id="marquee-box"></div>
+        </div>
+    </div>
+
+    <div id="paper-trace-panel">
+        <div id="paper-trace-panel-header">
+            <span>📄 Paper Trace Controls</span>
+            <button onclick="togglePaperPanel()" style="background:none; border:none; color:#ff4757; cursor:pointer;">&times;</button>
+        </div>
+        <div class="paper-control-row">
+            <input type="checkbox" id="toggle-paper" onchange="updatePaperGuide()"> <label for="toggle-paper" style="flex-grow:1; font-weight:bold;">Show Page Frame</label>
+        </div>
+        <div class="paper-control-row">
+            <span>Size:</span>
+            <select id="paper-size" onchange="updatePaperGuide()">
+                <option value="a4">Standard A4</option>
+                <option value="letter">Letter</option>
+                <option value="legal">Legal</option>
+            </select>
+        </div>
+        <div class="paper-control-row">
+            <span>Layout:</span>
+            <select id="paper-orientation" onchange="updatePaperGuide()">
+                <option value="portrait">Portrait</option>
+                <option value="landscape">Landscape</option>
+            </select>
+        </div>
+        <div class="paper-control-row">
+            <span>Scale:</span>
+            <input type="range" id="paper-scale" min="0.5" max="10.0" step="0.1" value="2.0" oninput="updatePaperGuide()">
+        </div>
+    </div>
+
+    <div id="theme-panel" class="floating-panel" style="display:none; transform:none; left: 45%; top: 25%; width:320px;">
+        <div class="panel-header">🎨 Apply Color Scheme <span onclick="dismissModal()" style="cursor:pointer">&times;</span></div>
+        <div class="panel-body" style="display: flex; flex-direction: column; gap: 12px;">
+            <p style="font-size:12px; color:#57606f; margin-top:0; margin-bottom:5px;">Select a theme to automatically style all blocks and axis labels. (You can always press Ctrl+Z to undo).</p>
+            <button class="btn-success" style="background:#2d3436; color:white; padding:10px;" onclick="applyTheme('monochrome')">Monochrome (Black, Whites, Grays)</button>
+            <button class="btn-success" style="background:#0984e3; color:white; padding:10px;" onclick="applyTheme('ocean')">Ocean Blue & Teal</button>
+            <button class="btn-success" style="background:#27ae60; color:white; padding:10px;" onclick="applyTheme('forest')">Forest Green</button>
+            <button class="btn-success" style="background:#006266; color:white; padding:10px;" onclick="applyTheme('alpine')">🌲 Alpine / Mountain Green</button>
+            <button class="btn-success" style="background:#32CD32; color:white; padding:10px; border:2px solid #004d00;" onclick="applyTheme('mario')">🍄 Super Mario Greens</button>
+            <button class="btn-success" style="background:#e17055; color:white; padding:10px;" onclick="applyTheme('sunset')">Warm Sunset (Red/Orange)</button>
+            <button class="btn-success" style="background:#6c5ce7; color:white; padding:10px;" onclick="applyTheme('pastel')">Professional Pastel</button>
+        </div>
+    </div>
+
+    <div id="modal-mask" class="modal-mask"></div>
+
+    <div id="axis-editor-panel" class="floating-panel" style="display:none; transform:none; left: 30%; top: 20%;">
+        <div class="panel-header" id="axis-modal-header">⚙️ Timeline Axis Settings <span onclick="dismissModal()" style="cursor:pointer">&times;</span></div>
+        <div class="panel-body">
+            <div class="section-title">Timeline Scale</div>
+            <div class="settings-grid">
+                <label>Start Year</label> <input type="number" id="axis-start-year" value="2012" oninput="liveUpdateAxis()">
+                <label>End Year</label> <input type="number" id="axis-end-year" value="2028" oninput="liveUpdateAxis()">
+                <label>Spacing (Stretch)</label> <input type="range" id="axis-stretch" min="50" max="600" step="10" value="250" oninput="liveUpdateAxis()">
+                <label></label><span id="stretch-val" style="font-size: 12px; font-weight: bold; color: #1e90ff;">250 px/yr</span>
+            </div>
+            
+            <div class="section-title">Year Labels</div>
+            <div class="settings-grid">
+                <label>Text Color</label> <input type="color" id="axis-year-color" oninput="liveUpdateAxis()">
+                <label>Font Size (px)</label> <input type="number" id="axis-year-size" min="8" max="72" step="1" oninput="liveUpdateAxis()">
+            </div>
+
+            <div class="section-title">Visual Grid & Guidelines</div>
+            <div class="settings-grid">
+                <label>Subdivisions</label> 
+                <select id="axis-subdiv" onchange="liveUpdateAxis()">
+                    <option value="1">None (Full Years Only)</option>
+                    <option value="2">Mid-Year Marks</option>
+                    <option value="4">Quarter Marks</option>
+                </select>
+
+                <label>Guidelines</label> 
+                <div><input type="checkbox" id="axis-show-guides" onchange="liveUpdateAxis()" style="width:auto; height:auto;"> <span style="font-size:12px; color:#2f3542;">Drop Guidelines From Axis</span></div>
+                
+                <label>Grid Box</label> 
+                <div><input type="checkbox" id="axis-show-grid-box" onchange="liveUpdateAxis()" style="width:auto; height:auto;"> <span style="font-size:12px; color:#2f3542;">Enclose working area in a Grid Box</span></div>
+                
+                <label>Grid Box Span</label> 
+                <input type="range" id="axis-grid-box-height" min="200" max="2000" step="50" value="800" oninput="liveUpdateAxis()">
+            </div>
+            
+            <div class="panel-actions">
+                <button class="btn-success" style="color:white; background:#1e90ff; width:100%;" onclick="dismissModal()">Done</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="node-editor-panel" class="floating-panel" style="display:none; transform:none; left: 35%; top: 10%;">
+        <div class="panel-header" id="editor-modal-header">📝 Edit Item Data <span onclick="dismissModal()" style="cursor:pointer">&times;</span></div>
+        <div class="panel-body">
+            <input type="hidden" id="edit-id">
+            <input type="hidden" id="edit-type">
+            
+            <div id="batch-notice">🛠️ BATCH EDIT MODE: Editing multiple selected items. Text content cannot be batch edited, but styles will apply to all.</div>
+            
+            <div id="rich-text-container">
+                <div class="rt-toolbar">
+                    <button onclick="document.execCommand('justifyLeft', false, null)">Left</button>
+                    <button onclick="document.execCommand('justifyCenter', false, null)">Center</button>
+                    <button onclick="document.execCommand('justifyRight', false, null)">Right</button>
+                    <span style="border-left: 1px solid #bdc3c7; margin: 0 4px;"></span>
+                    <button onclick="document.execCommand('bold', false, null)"><b>B</b></button>
+                    <button onclick="document.execCommand('italic', false, null)"><i>I</i></button>
+                    <button onclick="document.execCommand('insertUnorderedList', false, null)">• List</button>
+                </div>
+                <div id="edit-node-rich" class="rt-editor" contenteditable="true"></div>
+            </div>
+            
+            <div class="section-title">Exact Placement & Timing</div>
+            <div class="settings-grid" id="date-settings-grid">
+                <label id="lbl-start-year">Start Date<br><small>(DD / MM / YYYY)</small></label> 
+                <div class="date-inputs">
+                    <input type="text" id="edit-start-d" placeholder="DD">
+                    <input type="text" id="edit-start-m" placeholder="MM">
+                    <input type="text" id="edit-start-y" placeholder="YYYY">
+                </div>
+                
+                <label id="lbl-end-year">End Date<br><small>(DD / MM / YYYY)</small></label> 
+                <div class="date-inputs" id="end-date-inputs">
+                    <input type="text" id="edit-end-d" placeholder="DD">
+                    <input type="text" id="edit-end-m" placeholder="MM">
+                    <input type="text" id="edit-end-y" placeholder="YYYY">
+                </div>
+                
+                <label id="lbl-show-date">Box Date Label</label>
+                <div id="wrap-show-date"><input type="checkbox" id="edit-show-date-label" style="width:auto; height:auto;"> <span style="font-size:12px; color:#2f3542;">Show exact date banner inside box</span></div>
+            </div>
+
+            <div class="section-title">Box Appearance</div>
+            <div class="settings-grid">
+                <label>Background / Fill</label> <input type="color" id="edit-bg-color">
+                <label>Text Color</label> <input type="color" id="edit-text-color">
+                <label>Font Size (px)</label> <input type="number" id="edit-font-size" min="8" max="72">
+            </div>
+
+            <div id="bracket-settings-container">
+                <div class="section-title">U-Bracket Settings</div>
+                <div class="settings-grid">
+                    <label>Bracket Color</label> <input type="color" id="edit-bracket-color">
+                    <label>Thickness</label> <input type="number" id="edit-bracket-thick" min="1" max="10">
+                    <label>Arm Reach (Height)</label> <input type="number" id="edit-bracket-height" min="5" max="150">
+                    <label>Stem Style</label> 
+                    <select id="edit-stem-style">
+                        <option value="flaglet">Flaglet (Rigid Line to Side)</option>
+                        <option value="curve">Hazy Wire (Bezier Curve)</option>
+                        <option value="straight">Direct Straight Line</option>
+                        <option value="solid-bar">Solid Block Bar (Floating)</option>
+                        <option value="mountain">Mountain / Peak (Transparent)</option>
+                        <option value="mountain-solid">Solid Mountain (Flag on Pole)</option>
+                    </select>
+                </div>
+            </div>
+            
+            <div class="panel-actions">
+                <button class="btn-danger" onclick="deleteSelectedItems()">🗑️ Delete</button>
+                <button onclick="dismissModal()" style="background:#f1f2f6; color:#2f3542;">Cancel</button>
+                <button class="btn-success" style="color:white; background:#1e90ff;" onclick="commitChanges()">Save Changes</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="export-popup" class="floating-panel" style="display:none; transform:none; left: 40%; top: 30%; width:340px;">
+        <div class="panel-header">💾 Export Timeline <span onclick="dismissModal()" style="cursor:pointer">&times;</span></div>
+        <div class="panel-body">
+            <button class="btn-success" style="width:100%; padding:12px; margin-bottom:10px;" onclick="triggerExport('png')">📸 Download Full-Res PNG</button>
+            <button class="btn-success" style="width:100%; padding:12px; background:#9b59b6;" onclick="triggerExport('pdf')">📄 Download Standard PDF</button>
+            <button onclick="dismissModal()" style="width:100%; margin-top:10px; padding:10px;">Cancel</button>
+        </div>
+    </div>
+
+    <script>
+        // ENGINE VARIABLES
+        let AXIS_Y = 1500;
+        let AXIS_OFFSET_X = 200; 
+        let AXIS_X = 3500; 
+        let AXIS_OFFSET_Y = 200;
+
+        let YEAR_START = 2011; 
+        let YEAR_END = 2028;
+        let PX_PER_YEAR = 250;
+
+        // STATE & HISTORY 
+        let appState = { 
+            nodes: [], 
+            settings: { 
+                layoutMode: 'horizontal',
+                showGuides: true, 
+                subdivs: 1, 
+                showGridBox: false, 
+                gridBoxHeight: 800,
+                axisYearColor: '#7f8c8d',
+                axisYearFontSize: 14
+            } 
+        };
+        let historyStack = [];
+        
+        // SELECTION SYSTEM
+        let selectedIds = new Set();
+        let zoomLevel = 1.0;
+        let isMarqueeDragging = false;
+        let mStartX = 0, mStartY = 0;
+        
+        const board = document.getElementById('canvas-board');
+        const container = document.getElementById('canvas-container');
+        const centralAxis = document.getElementById('central-axis');
+        const svgLayer = document.getElementById('svg-layer');
+        const marqueeBox = document.getElementById('marquee-box');
+
+        // TRUE BOTTOM-UP CALCULATION FOR VERTICAL MODE
+        function calculatePos(yearDecimal) { 
+            if (appState.settings.layoutMode === 'horizontal') {
+                return AXIS_OFFSET_X + ((yearDecimal - YEAR_START) * PX_PER_YEAR);
+            } else {
+                return AXIS_OFFSET_Y + ((YEAR_END - yearDecimal) * PX_PER_YEAR);
+            }
+        }
+
+        function convertToDecimalYear(dStr, mStr, yStr) {
+            let year = parseFloat(yStr);
+            if (isNaN(year)) return null;
+            let month = parseFloat(mStr); if (isNaN(month) || month <= 0) month = 1;
+            let day = parseFloat(dStr); if (isNaN(day) || day <= 0) day = 1;
+            return year + ((month - 1) / 12) + ((day - 1) / 365);
+        }
+
+        function formatDisplayDate(d, m, y) {
+            let str = [];
+            if(d && d.toString().trim() !== '' && d.toString() !== '00') str.push(d);
+            if(m && m.toString().trim() !== '' && m.toString() !== '00') str.push(m);
+            if(y && y.toString().trim() !== '') str.push(y);
+            if (str.length === 0) return 'Unknown Date';
+            return str.join(' / ');
+        }
+
+        function pushToHistory() {
+            historyStack.push(JSON.stringify(appState));
+            if (historyStack.length > 50) historyStack.shift();
+        }
+
+        function triggerUndo() {
+            if (historyStack.length > 0) {
+                let previousState = historyStack.pop();
+                appState = JSON.parse(previousState);
+                
+                // Restore UI controls based on historical state
+                document.getElementById('axis-show-guides').checked = appState.settings.showGuides;
+                document.getElementById('axis-subdiv').value = appState.settings.subdivs;
+                document.getElementById('axis-show-grid-box').checked = appState.settings.showGridBox;
+                document.getElementById('axis-grid-box-height').value = appState.settings.gridBoxHeight;
+                document.getElementById('axis-year-color').value = appState.settings.axisYearColor;
+                document.getElementById('axis-year-size').value = appState.settings.axisYearFontSize;
+                
+                let btn = document.getElementById('btn-layout-toggle');
+                btn.innerHTML = appState.settings.layoutMode === 'horizontal' ? '🔄 Vertical Mode' : '🔄 Horizontal Mode';
+
+                selectedIds.clear();
+                drawAxisRuler();
+                rebuildCanvas();
+            }
+        }
+
+        function toggleLayoutMode() {
+            pushToHistory();
+            appState.settings.layoutMode = (appState.settings.layoutMode === 'horizontal') ? 'vertical' : 'horizontal';
+            
+            let btn = document.getElementById('btn-layout-toggle');
+            btn.innerHTML = appState.settings.layoutMode === 'horizontal' ? '🔄 Vertical Mode' : '🔄 Horizontal Mode';
+            
+            appState.nodes.forEach(n => {
+                if (appState.settings.layoutMode === 'horizontal') {
+                    n.boxX = calculatePos(n.boxYearPos);
+                    n.boxY = AXIS_Y + n.crossOffset;
+                } else {
+                    n.boxY = calculatePos(n.boxYearPos);
+                    n.boxX = AXIS_X + n.crossOffset;
+                }
+            });
+            
+            drawAxisRuler();
+            rebuildCanvas();
+        }
+
+        // 🌟 THEME ENGINE 🌟
+        const themePalettes = {
+            monochrome: ['#1e272e', '#485460', '#808e9b', '#3d3d3d'],
+            ocean: ['#0984e3', '#00cec9', '#74b9ff', '#81ecec'],
+            forest: ['#218c74', '#33d9b2', '#227093', '#34ace0'],
+            sunset: ['#b33939', '#ff5252', '#cd6133', '#ff793f'],
+            pastel: ['#6c5ce7', '#a29bfe', '#e84393', '#fd79a8'],
+            alpine: ['#006266', '#01a3a4', '#10ac84', '#1dd1a1'],
+            mario: ['#004d00', '#228B22', '#32CD32', '#7CFC00', '#ADFF2F'] // Super Mario Greens
+        };
+
+        function openThemePanel() {
+            document.getElementById('theme-panel').style.display = 'flex';
+        }
+
+        function applyTheme(themeName) {
+            pushToHistory();
+            let pal = themePalettes[themeName];
+            if (!pal) return;
+
+            let cIdx = 0;
+            appState.nodes.forEach(n => {
+                if (n.type === 'title') {
+                    n.textColor = pal[0];
+                } else {
+                    n.color = pal[cIdx % pal.length];
+                    n.bracketColor = n.color;
+                    n.textColor = '#ffffff'; 
+                    cIdx++;
+                }
+            });
+            
+            appState.settings.axisYearColor = pal[0];
+            document.getElementById('axis-year-color').value = pal[0];
+            
+            drawAxisRuler();
+            rebuildCanvas();
+            dismissModal();
+        }
+
+        // 🌟 PRE-FILLED WITH EXACT CV DATA 🌟
+        const defaultData = [
+            { id: 't1', type: 'title', content: 'EDUCATION', sY: '2012', boxYearPos: 2012, boxY: 1200, boxW: 300, boxH: 40, color: 'transparent', textColor: '#8e44ad', fontSize: 20 },
+            { id: 't2', type: 'title', content: 'WORK EXPERIENCE', sY: '2017', boxYearPos: 2017, boxY: 1300, boxW: 300, boxH: 40, color: 'transparent', textColor: '#1f77b4', fontSize: 20 },
+            { id: 't3', type: 'title', content: 'CORE SKILLS & COMPETENCIES', sY: '2018', boxYearPos: 2018, boxY: 1560, boxW: 400, boxH: 40, color: 'transparent', textColor: '#d35400', fontSize: 20 },
+            { id: 'edu1', type: 'timeline', content: '<div style="text-align: center;"><b>BS Biology</b><br>Polytechnic University of the Philippines</div>', sM: '06', sY: '2012', eM: '05', eY: '2017', showDateLabel: true, boxYearPos: 2014.5, boxY: 1240, boxW: 240, boxH: 60, color: '#8e44ad', textColor: '#ffffff', bracketHeight: 40 },
+            { id: 'edu2', type: 'timeline', content: '<div style="text-align: center;"><b>MS Biology</b><br>University of Debrecen, Hungary</div>', sM: '08', sY: '2019', eM: '06', eY: '2021', showDateLabel: true, boxYearPos: 2020.2, boxY: 1240, boxW: 220, boxH: 60, color: '#8e44ad', textColor: '#ffffff', bracketHeight: 40 },
+            { id: 'exp1', type: 'timeline', content: '<div style="text-align: center;"><b>Science Tutor</b><br>Acts Achi & Ahia</div>', sM: '06', sY: '2017', eM: '10', eY: '2017', showDateLabel: false, boxYearPos: 2017.2, boxY: 1400, boxW: 140, boxH: 50, color: '#1f77b4', textColor: '#ffffff' },
+            { id: 'exp2', type: 'timeline', content: '<div style="text-align: center;"><b>SHS Mentor</b><br>AMA Online Ed</div>', sM: '11', sY: '2017', eM: '08', eY: '2019', showDateLabel: false, boxYearPos: 2018.5, boxY: 1340, boxW: 150, boxH: 50, color: '#1f77b4', textColor: '#ffffff' },
+            { id: 'exp3', type: 'timeline', content: '<div style="text-align: center;"><b>Faculty Member</b><br>Univ of San Agustin</div>', sM: '09', sY: '2021', eM: '01', eY: '2023', showDateLabel: false, boxYearPos: 2022, boxY: 1400, boxW: 160, boxH: 50, color: '#1f77b4', textColor: '#ffffff' },
+            { id: 'exp4', type: 'timeline', content: '<div style="text-align: center;"><b>Senior Tech Aide</b><br>UP Resilience Inst</div>', sM: '07', sY: '2022', eM: '12', eY: '2022', showDateLabel: false, boxYearPos: 2022.5, boxY: 1320, boxW: 160, boxH: 50, color: '#1f77b4', textColor: '#ffffff' },
+            { id: 'exp5', type: 'timeline', content: '<div style="text-align: center;"><b>Asst Professor 3</b><br>Centro Escolar Univ</div>', sM: '02', sY: '2023', eM: '06', eY: '2023', showDateLabel: false, boxYearPos: 2023.2, boxY: 1420, boxW: 160, boxH: 50, color: '#1f77b4', textColor: '#ffffff' },
+            { id: 'exp6', type: 'timeline', content: '<div style="text-align: center;"><b>Lecturer 5</b><br>Far Eastern University</div>', sM: '06', sY: '2023', eM: '05', eY: '2026', showDateLabel: true, boxYearPos: 2024.5, boxY: 1320, boxW: 200, boxH: 60, color: '#1f77b4', textColor: '#ffffff' },
+            { id: 'exp7', type: 'timeline', content: '<div style="text-align: center;"><b>Part-time Faculty</b><br>Philippine Women\'s Univ</div>', sM: '11', sY: '2024', eM: '02', eY: '2026', showDateLabel: false, boxYearPos: 2025.2, boxY: 1400, boxW: 180, boxH: 60, color: '#1f77b4', textColor: '#ffffff' },
+            { id: 'sk1', type: 'text', content: '<div style="text-align: center;"><b>GIS & Spatial Analysis</b></div>', sY: '2018', boxYearPos: 2018, boxY: 1620, boxW: 180, boxH: 40, color: '#e67e22', textColor: '#ffffff' },
+            { id: 'sk2', type: 'text', content: '<div style="text-align: center;"><b>R & Python Programming</b></div>', sY: '2020', boxYearPos: 2020, boxY: 1620, boxW: 200, boxH: 40, color: '#e67e22', textColor: '#ffffff' },
+            { id: 'sk3', type: 'text', content: '<div style="text-align: center;"><b>Computational Modelling</b></div>', sY: '2022', boxYearPos: 2022, boxY: 1620, boxW: 200, boxH: 40, color: '#e67e22', textColor: '#ffffff' },
+            { id: 'sk4', type: 'text', content: '<div style="text-align: center;"><b>Ecological Research</b></div>', sY: '2024', boxYearPos: 2024, boxY: 1620, boxW: 180, boxH: 40, color: '#e67e22', textColor: '#ffffff' }
+        ];
+
+        function drawAxisRuler() {
+            let totalL = (YEAR_END - YEAR_START) * PX_PER_YEAR;
+            let showGuides = document.getElementById('axis-show-guides')?.checked || false;
+            let subDivs = parseInt(document.getElementById('axis-subdiv')?.value || 1);
+            let showGridBox = document.getElementById('axis-show-grid-box')?.checked || false;
+            let gridBoxHeight = parseInt(document.getElementById('axis-grid-box-height')?.value || 800);
+            
+            let yearColor = appState.settings.axisYearColor || '#7f8c8d';
+            let yearSize = appState.settings.axisYearFontSize || 14;
+            
+            document.querySelectorAll('.year-marker, .year-label, .guideline, #grid-container-box').forEach(e => e.remove());
+            
+            if (appState.settings.layoutMode === 'horizontal') {
+                centralAxis.style.top = AXIS_Y + 'px'; centralAxis.style.left = '50px';
+                centralAxis.style.width = (totalL + AXIS_OFFSET_X * 2) + 'px'; centralAxis.style.height = '4px';
+            } else {
+                centralAxis.style.left = AXIS_X + 'px'; centralAxis.style.top = '50px';
+                centralAxis.style.height = (totalL + AXIS_OFFSET_Y * 2) + 'px'; centralAxis.style.width = '4px';
+            }
+
+            if (showGridBox) {
+                let gb = document.createElement('div');
+                gb.id = 'grid-container-box';
+                gb.style.border = '3px solid rgba(47, 53, 66, 0.4)'; gb.style.backgroundColor = 'rgba(241, 242, 246, 0.2)';
+                gb.style.position = 'absolute'; gb.style.zIndex = '1'; gb.style.pointerEvents = 'none';
+                
+                if (appState.settings.layoutMode === 'horizontal') {
+                    gb.style.left = calculatePos(YEAR_START) + 'px'; gb.style.top = AXIS_Y + 'px';
+                    gb.style.width = totalL + 'px'; gb.style.height = gridBoxHeight + 'px';
+                } else {
+                    gb.style.top = AXIS_OFFSET_Y + 'px'; gb.style.left = AXIS_X + 'px';
+                    gb.style.height = totalL + 'px'; gb.style.width = gridBoxHeight + 'px';
+                }
+                board.appendChild(gb);
+            }
+
+            for(let y = YEAR_START; y <= YEAR_END; y++) {
+                let pos = calculatePos(y);
+                
+                if (showGuides) {
+                    let guide = document.createElement('div'); guide.className = 'guideline';
+                    guide.style.borderLeft = '2px dashed rgba(47, 53, 66, 0.3)';
+                    if (appState.settings.layoutMode === 'horizontal') { guide.style.left = pos + 'px'; guide.style.top = AXIS_Y + 'px'; guide.style.height = showGridBox ? gridBoxHeight + 'px' : '2000px'; guide.style.borderTop = 'none'; guide.style.width = '0'; }
+                    else { guide.style.top = pos + 'px'; guide.style.left = AXIS_X + 'px'; guide.style.width = showGridBox ? gridBoxHeight + 'px' : '2000px'; guide.style.borderTop = '2px dashed rgba(47, 53, 66, 0.3)'; guide.style.borderLeft = 'none'; guide.style.height = '0'; }
+                    board.appendChild(guide);
+                }
+
+                let marker = document.createElement('div'); marker.className = 'year-marker'; 
+                let label = document.createElement('div'); label.className = 'year-label'; 
+                label.innerText = y; 
+                label.style.color = yearColor;
+                label.style.fontSize = yearSize + 'px';
+                
+                if (appState.settings.layoutMode === 'horizontal') {
+                    marker.style.left = pos + 'px'; marker.style.top = (AXIS_Y - 12) + 'px'; marker.style.height = '24px'; marker.style.width = '2px';
+                    label.style.left = pos + 'px'; label.style.top = (AXIS_Y + 15) + 'px'; label.style.transform = 'translateX(-50%)';
+                } else {
+                    marker.style.top = pos + 'px'; marker.style.left = (AXIS_X - 12) + 'px'; marker.style.width = '24px'; marker.style.height = '2px';
+                    label.style.top = pos + 'px'; label.style.left = (AXIS_X + 20) + 'px'; label.style.transform = 'translateY(-50%)';
+                }
+                board.appendChild(marker); board.appendChild(label);
+                
+                if (subDivs > 1 && y < YEAR_END) {
+                    for (let s = 1; s < subDivs; s++) {
+                        let subPx = pos + (PX_PER_YEAR * (s / subDivs) * (appState.settings.layoutMode === 'horizontal' ? 1 : -1));
+                        let subMarker = document.createElement('div'); subMarker.className = 'year-marker';
+                        if (appState.settings.layoutMode === 'horizontal') {
+                            subMarker.style.left = subPx + 'px'; subMarker.style.top = (AXIS_Y - 6) + 'px'; subMarker.style.height = '12px'; subMarker.style.width = '2px';
+                        } else {
+                            subMarker.style.top = subPx + 'px'; subMarker.style.left = (AXIS_X - 6) + 'px'; subMarker.style.width = '12px'; subMarker.style.height = '2px';
+                        }
+                        board.appendChild(subMarker);
+                    }
+                }
+            }
+        }
+
+        function initApp() {
+            appState.nodes = defaultData.map(d => {
+                let cross = d.boxY ? (d.boxY - AXIS_Y) : 0;
+                return { 
+                    ...d, 
+                    fontSize: d.fontSize || 13, 
+                    crossOffset: cross,
+                    boxX: calculatePos(d.boxYearPos), 
+                    boxY: AXIS_Y + cross,
+                    bracketColor: d.bracketColor || d.color, 
+                    bracketThick: d.bracketThick || 3, 
+                    bracketHeight: d.bracketHeight || 20, 
+                    connectorStyle: d.connectorStyle || 'flaglet'
+                };
+            });
+            
+            document.getElementById('axis-show-guides').checked = appState.settings.showGuides;
+            document.getElementById('axis-subdiv').value = appState.settings.subdivs;
+            document.getElementById('axis-show-grid-box').checked = appState.settings.showGridBox;
+            document.getElementById('axis-grid-box-height').value = appState.settings.gridBoxHeight;
+            document.getElementById('axis-year-color').value = appState.settings.axisYearColor;
+            document.getElementById('axis-year-size').value = appState.settings.axisYearFontSize;
+
+            pushToHistory(); 
+            drawAxisRuler(); 
+            rebuildCanvas(); 
+            updatePaperGuide(); 
+            makeModalsDraggable();
+            container.scrollLeft = calculatePos(2011) - 100; container.scrollTop = AXIS_Y - (container.offsetHeight / 2);
+        }
+
+        // 🌟 DYNAMIC RENDERING SORT FOR Z-INDEX (Longest Blocks rendered first in background) 🌟
+        function rebuildCanvas() {
+            document.querySelectorAll('.timeline-card, .editable-title').forEach(e => e.remove());
+            svgLayer.innerHTML = ''; 
+            
+            // Sort a copy of the nodes strictly for rendering order
+            let sortedNodesForRender = [...appState.nodes].sort((a, b) => {
+                let getDuration = (n) => {
+                    if (n.type !== 'timeline') return 0;
+                    let s = convertToDecimalYear(n.sD, n.sM, n.sY) || 0;
+                    let e = convertToDecimalYear(n.eD, n.eM, n.eY) || 0;
+                    return Math.max(0, e - s);
+                };
+                return getDuration(b) - getDuration(a); // Descending: Largest duration renders first
+            });
+            
+            sortedNodesForRender.forEach(buildNodeDOM); 
+            refreshSelectionVisuals();
+        }
+
+        function refreshSelectionVisuals() {
+            document.querySelectorAll('.timeline-card, .editable-title').forEach(el => {
+                if (selectedIds.has(el.id)) el.classList.add('selected'); else el.classList.remove('selected');
+            });
+        }
+
+        function buildNodeDOM(data) {
+            const el = document.createElement('div'); el.id = data.id; el.className = (data.type === 'title') ? 'editable-title' : 'timeline-card';
+            el.style.left = data.boxX + 'px'; el.style.top = data.boxY + 'px';
+            el.style.width = data.boxW + 'px'; el.style.height = data.boxH + 'px';
+            el.style.backgroundColor = data.color; el.style.color = data.textColor || '#ffffff';
+            
+            let htmlInner = '';
+            if (data.showDateLabel && data.type !== 'title') {
+                let startStr = formatDisplayDate(data.sD, data.sM, data.sY);
+                let endStr = data.type === 'timeline' ? formatDisplayDate(data.eD, data.eM, data.eY) : null;
+                let fullStr = endStr ? `${startStr} - ${endStr}` : startStr;
+                htmlInner += `<div class="date-banner">${fullStr}</div>`;
+            }
+            htmlInner += `<div class="explicit-edit-btn" title="Edit Content" onclick="handleExplicitEdit(event, '${data.id}')">✏️</div>`;
+            htmlInner += `<div class="rich-content" style="font-size: ${data.fontSize}px;">${data.content}</div>
+                          <div class="custom-resizer" title="Drag to Resize"></div>`;
+            el.innerHTML = htmlInner; board.appendChild(el);
+            
+            if (data.type === 'timeline') drawSVGConnections(data);
+            attachDragController(el, data);
+        }
+        
+        function handleExplicitEdit(e, id) {
+            e.stopPropagation();
+            selectedIds.clear(); selectedIds.add(id); refreshSelectionVisuals();
+            let data = appState.nodes.find(n => n.id === id);
+            if(data) openEditor(data);
+        }
+
+        function drawSVGConnections(data) {
+            let startDec = convertToDecimalYear(data.sD, data.sM, data.sY);
+            let endDec = convertToDecimalYear(data.eD, data.eM, data.eY);
+            if (!startDec || !endDec) return; 
+
+            let bThick = data.bracketThick || 3; 
+            let bColor = data.bracketColor || data.color; 
+            let armHeight = data.bracketHeight || 20; 
+            let style = data.connectorStyle || 'flaglet';
+            
+            let bracketPathStr = ''; let stemPathStr = '';
+            let actualBracketThick = bThick;
+            let actualBracketCap = 'round';
+
+            if (appState.settings.layoutMode === 'horizontal') {
+                let startX = calculatePos(startDec); let endX = calculatePos(endDec);
+                let isAbove = data.boxY < AXIS_Y; 
+                let roofY = isAbove ? (AXIS_Y - armHeight) : (AXIS_Y + armHeight);
+                let roofCX = startX + ((endX - startX) / 2); 
+                
+                if (style === 'solid-bar') {
+                    actualBracketThick = Math.max(bThick * 4, 14); 
+                    let baseOffset = 15; 
+                    roofY = isAbove ? (AXIS_Y - baseOffset - (actualBracketThick / 2)) : (AXIS_Y + baseOffset + (actualBracketThick / 2));
+                    bracketPathStr = `M ${startX} ${roofY} L ${endX} ${roofY}`;
+                    actualBracketCap = 'butt'; 
+                } else if (style === 'mountain' || style === 'mountain-solid') {
+                    // 🌟 MOUNTAIN PEAK LOGIC 🌟
+                    bracketPathStr = `M ${startX} ${AXIS_Y} L ${roofCX} ${roofY} L ${endX} ${AXIS_Y} Z`;
+                } else {
+                    bracketPathStr = `M ${startX} ${AXIS_Y} L ${startX} ${roofY} L ${endX} ${roofY} L ${endX} ${AXIS_Y}`;
+                }
+                
+                let boxCX = data.boxX + (data.boxW / 2); 
+                let boxCY = data.boxY + (data.boxH / 2); 
+                
+                if (style === 'curve') {
+                    let cyTop = isAbove ? (data.boxY + data.boxH) : data.boxY;
+                    stemPathStr = `M ${boxCX} ${cyTop} C ${boxCX} ${cyTop + (roofY - cyTop)/2}, ${roofCX} ${roofY - (roofY - cyTop)/2}, ${roofCX} ${roofY}`;
+                } else if (style === 'straight' || style === 'mountain' || style === 'mountain-solid') {
+                    // Mountain flagpole drops directly from peak to the vertical center of the flag/box
+                    stemPathStr = `M ${roofCX} ${roofY} L ${roofCX} ${boxCY}`;
+                } else {
+                    let cyTop = isAbove ? (data.boxY + data.boxH) : data.boxY;
+                    let attachX = (roofCX < data.boxX) ? data.boxX : ((roofCX > data.boxX + data.boxW) ? data.boxX + data.boxW : roofCX);
+                    let attachY = (roofCX >= data.boxX && roofCX <= data.boxX + data.boxW) ? cyTop : boxCY;
+                    if(attachX === roofCX) stemPathStr = `M ${roofCX} ${roofY} L ${attachX} ${attachY}`; else stemPathStr = `M ${roofCX} ${roofY} L ${roofCX} ${attachY} L ${attachX} ${attachY}`;
+                }
+            } else {
+                let startY = calculatePos(startDec); let endY = calculatePos(endDec);
+                let isLeft = data.boxX < AXIS_X; 
+                let roofX = isLeft ? (AXIS_X - armHeight) : (AXIS_X + armHeight);
+                let roofCY = startY + ((endY - startY) / 2); 
+                
+                if (style === 'solid-bar') {
+                    actualBracketThick = Math.max(bThick * 4, 14);
+                    let baseOffset = 15; 
+                    roofX = isLeft ? (AXIS_X - baseOffset - (actualBracketThick / 2)) : (AXIS_X + baseOffset + (actualBracketThick / 2));
+                    bracketPathStr = `M ${roofX} ${startY} L ${roofX} ${endY}`;
+                    actualBracketCap = 'butt';
+                } else if (style === 'mountain' || style === 'mountain-solid') {
+                    // 🌟 MOUNTAIN PEAK LOGIC (Vertical) 🌟
+                    bracketPathStr = `M ${AXIS_X} ${startY} L ${roofX} ${roofCY} L ${AXIS_X} ${endY} Z`;
+                } else {
+                    bracketPathStr = `M ${AXIS_X} ${startY} L ${roofX} ${startY} L ${roofX} ${endY} L ${AXIS_X} ${endY}`;
+                }
+                
+                let boxCY = data.boxY + (data.boxH / 2); 
+                let boxCX = data.boxX + (data.boxW / 2); 
+                
+                if (style === 'curve') {
+                    let cxSide = isLeft ? (data.boxX + data.boxW) : data.boxX;
+                    stemPathStr = `M ${cxSide} ${boxCY} C ${cxSide + (roofX - cxSide)/2} ${boxCY}, ${roofX - (roofX - cxSide)/2} ${roofCY}, ${roofX} ${roofCY}`;
+                } else if (style === 'straight' || style === 'mountain' || style === 'mountain-solid') {
+                    // Mountain flagpole drops directly from peak to the horizontal center of the flag/box
+                    stemPathStr = `M ${roofX} ${roofCY} L ${boxCX} ${roofCY}`;
+                } else {
+                    let cxSide = isLeft ? (data.boxX + data.boxW) : data.boxX;
+                    let attachY = (roofCY < data.boxY) ? data.boxY : ((roofCY > data.boxY + data.boxH) ? data.boxY + data.boxH : roofCY);
+                    let attachX = (roofCY >= data.boxY && roofCY <= data.boxY + data.boxH) ? cxSide : boxCX;
+                    if (attachY === roofCY) stemPathStr = `M ${roofX} ${roofCY} L ${attachX} ${attachY}`; else stemPathStr = `M ${roofX} ${roofCY} L ${attachX} ${roofCY} L ${attachX} ${attachY}`;
+                }
+            }
+            
+            let oldBracket = document.getElementById('bracket_' + data.id); if (oldBracket) oldBracket.remove();
+            let oldStem = document.getElementById('stem_' + data.id); if (oldStem) oldStem.remove();
+
+            const bracketPath = document.createElementNS('http://www.w3.org/2000/svg', 'path'); 
+            bracketPath.id = 'bracket_' + data.id; 
+            bracketPath.setAttribute('d', bracketPathStr); 
+            bracketPath.setAttribute('stroke', bColor); 
+            bracketPath.setAttribute('stroke-width', actualBracketThick); 
+            bracketPath.setAttribute('stroke-linecap', actualBracketCap);
+            
+            // 🌟 MOUNTAIN RENDERER: Transparent vs Solid fill 🌟
+            if (style === 'mountain' || style === 'mountain-solid') {
+                bracketPath.setAttribute('fill', bColor);
+                bracketPath.setAttribute('fill-opacity', style === 'mountain-solid' ? '1.0' : '0.2');
+                bracketPath.setAttribute('stroke-linejoin', 'round');
+            } else {
+                bracketPath.setAttribute('fill', 'none'); 
+            }
+            
+            svgLayer.appendChild(bracketPath);
+            
+            const stemPath = document.createElementNS('http://www.w3.org/2000/svg', 'path'); 
+            stemPath.id = 'stem_' + data.id; 
+            stemPath.setAttribute('d', stemPathStr); 
+            stemPath.setAttribute('stroke', bColor); 
+            stemPath.setAttribute('stroke-width', bThick); 
+            stemPath.setAttribute('stroke-dasharray', (style === 'curve' || style === 'straight') ? '4 4' : 'none'); 
+            stemPath.setAttribute('fill', 'none'); 
+            svgLayer.appendChild(stemPath);
+        }
+
+        // 🌟 NEW DRAG CONTROLLER WITH FLAG-POLE PHYSICS 🌟
+        function attachDragController(el, data) {
+            let dragging = false, resizing = false, startMouseX, startMouseY, initW, initH, moved = false;
+            let initialPositions = new Map();
+            
+            el.addEventListener('click', (e) => {
+                if (e.detail === 2) {
+                    e.preventDefault(); e.stopPropagation();
+                    if(!selectedIds.has(data.id)) { selectedIds.clear(); selectedIds.add(data.id); refreshSelectionVisuals(); }
+                    openEditor(data);
+                }
+            });
+            
+            let resizer = el.querySelector('.custom-resizer');
+            resizer.addEventListener('mousedown', (e) => { e.stopPropagation(); resizing = true; startMouseX = e.clientX; startMouseY = e.clientY; initW = el.offsetWidth; initH = el.offsetHeight; });
+
+            el.addEventListener('mousedown', (e) => {
+                e.stopPropagation();
+                if (e.ctrlKey || e.metaKey) { if (selectedIds.has(data.id)) selectedIds.delete(data.id); else selectedIds.add(data.id); } 
+                else { if (!selectedIds.has(data.id)) { selectedIds.clear(); selectedIds.add(data.id); } }
+                refreshSelectionVisuals();
+                
+                dragging = true; moved = false;
+                const boardRect = board.getBoundingClientRect(); 
+                startMouseX = (e.clientX - boardRect.left) / zoomLevel; 
+                startMouseY = (e.clientY - boardRect.top) / zoomLevel;
+                initialPositions.clear(); 
+                selectedIds.forEach(id => { 
+                    let nodeEl = document.getElementById(id); 
+                    if(nodeEl) initialPositions.set(id, { x: nodeEl.offsetLeft, y: nodeEl.offsetTop }); 
+                });
+            });
+
+            document.addEventListener('mousemove', (e) => {
+                if (resizing) {
+                    let dx = (e.clientX - startMouseX) / zoomLevel; let dy = (e.clientY - startMouseY) / zoomLevel;
+                    data.boxW = Math.max(40, initW + dx); data.boxH = Math.max(30, initH + dy);
+                    el.style.width = data.boxW + 'px'; el.style.height = data.boxH + 'px';
+                    if (data.type === 'timeline') drawSVGConnections(data);
+                } else if (dragging) {
+                    moved = true;
+                    const boardRect = board.getBoundingClientRect();
+                    let currentMouseX = (e.clientX - boardRect.left) / zoomLevel;
+                    let currentMouseY = (e.clientY - boardRect.top) / zoomLevel;
+                    let dx = currentMouseX - startMouseX; 
+                    let dy = currentMouseY - startMouseY;
+                    
+                    selectedIds.forEach(id => {
+                        let nodeData = appState.nodes.find(n => n.id === id); 
+                        let initPos = initialPositions.get(id);
+                        
+                        if (nodeData && initPos) {
+                            // FLAG-POLE CONSTRAINT LOGIC
+                            if (nodeData.connectorStyle === 'mountain-solid') {
+                                let startDec = convertToDecimalYear(nodeData.sD, nodeData.sM, nodeData.sY);
+                                let endDec = convertToDecimalYear(nodeData.eD, nodeData.eM, nodeData.eY);
+                                
+                                if (startDec && endDec) {
+                                    if (appState.settings.layoutMode === 'horizontal') {
+                                        let startX = calculatePos(startDec);
+                                        let endX = calculatePos(endDec);
+                                        let poleX = startX + ((endX - startX) / 2);
+                                        
+                                        // Snap to left or right of the pole based on mouse position
+                                        if (currentMouseX < poleX) {
+                                            nodeData.boxX = poleX - nodeData.boxW; // flag on left
+                                        } else {
+                                            nodeData.boxX = poleX; // flag on right
+                                        }
+                                        // Free dragging up and down the pole
+                                        nodeData.boxY = initPos.y + dy;
+                                    } else {
+                                        let startY = calculatePos(startDec);
+                                        let endY = calculatePos(endDec);
+                                        let poleY = startY + ((endY - startY) / 2);
+                                        
+                                        // Snap to top or bottom of the pole based on mouse position
+                                        if (currentMouseY < poleY) {
+                                            nodeData.boxY = poleY - nodeData.boxH; // flag on top
+                                        } else {
+                                            nodeData.boxY = poleY; // flag on bottom
+                                        }
+                                        // Free dragging left and right along the pole
+                                        nodeData.boxX = initPos.x + dx;
+                                    }
+                                } else {
+                                    nodeData.boxX = initPos.x + dx; nodeData.boxY = initPos.y + dy;
+                                }
+                            } else {
+                                // Normal unbound dragging
+                                nodeData.boxX = initPos.x + dx; nodeData.boxY = initPos.y + dy;
+                            }
+                            
+                            let nodeEl = document.getElementById(id); 
+                            if (nodeEl) { 
+                                nodeEl.style.left = nodeData.boxX + 'px'; 
+                                nodeEl.style.top = nodeData.boxY + 'px'; 
+                            }
+                            
+                            if (appState.settings.layoutMode === 'horizontal') {
+                                nodeData.boxYearPos = YEAR_START + ((nodeData.boxX - AXIS_OFFSET_X) / PX_PER_YEAR);
+                                nodeData.crossOffset = nodeData.boxY - AXIS_Y;
+                            } else {
+                                nodeData.boxYearPos = YEAR_END - ((nodeData.boxY - AXIS_OFFSET_Y) / PX_PER_YEAR);
+                                nodeData.crossOffset = nodeData.boxX - AXIS_X;
+                            }
+                            
+                            if (nodeData.type === 'timeline') drawSVGConnections(nodeData);
+                        }
+                    });
+                }
+            });
+            document.addEventListener('mouseup', () => { if ((dragging && moved) || resizing) pushToHistory(); dragging = false; resizing = false; });
+        }
+
+        board.addEventListener('dblclick', (e) => { if (e.target === board || e.target === centralAxis || e.target === svgLayer || e.target.id === 'grid-container-box') e.preventDefault(); });
+        
+        // MARQUEE
+        board.addEventListener('mousedown', (e) => {
+            if (e.button !== 0 || e.shiftKey || e.target.id === 'paper-guide-header' || e.target.id === 'paper-guide-resizer') return; 
+            if (e.target === board || e.target === centralAxis || e.target === svgLayer || e.target.classList.contains('guideline') || e.target.id === 'grid-container-box') {
+                if (!e.ctrlKey && !e.metaKey) selectedIds.clear(); refreshSelectionVisuals();
+                isMarqueeDragging = true; const boardRect = board.getBoundingClientRect(); mStartX = (e.clientX - boardRect.left) / zoomLevel; mStartY = (e.clientY - boardRect.top) / zoomLevel;
+                marqueeBox.style.display = 'block'; marqueeBox.style.left = mStartX + 'px'; marqueeBox.style.top = mStartY + 'px'; marqueeBox.style.width = '0px'; marqueeBox.style.height = '0px';
+            }
+        });
+        document.addEventListener('mousemove', (e) => {
+            if (isMarqueeDragging) {
+                const boardRect = board.getBoundingClientRect(); let currentX = (e.clientX - boardRect.left) / zoomLevel; let currentY = (e.clientY - boardRect.top) / zoomLevel;
+                let x = Math.min(mStartX, currentX); let y = Math.min(mStartY, currentY); let w = Math.abs(currentX - mStartX); let h = Math.abs(currentY - mStartY);
+                marqueeBox.style.left = x + 'px'; marqueeBox.style.top = y + 'px'; marqueeBox.style.width = w + 'px'; marqueeBox.style.height = h + 'px';
+            }
+        });
+        document.addEventListener('mouseup', () => {
+            if (isMarqueeDragging) {
+                isMarqueeDragging = false; marqueeBox.style.display = 'none';
+                let mx = parseFloat(marqueeBox.style.left); let my = parseFloat(marqueeBox.style.top); let mw = parseFloat(marqueeBox.style.width); let mh = parseFloat(marqueeBox.style.height);
+                if (mw > 10 && mh > 10) { appState.nodes.forEach(n => { if (n.boxX < mx + mw && n.boxX + n.boxW > mx && n.boxY < my + mh && n.boxY + n.boxH > my) selectedIds.add(n.id); }); refreshSelectionVisuals(); }
+            }
+        });
+
+        // KEYS
+        document.addEventListener('keydown', (e) => {
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable) return; 
+            const cmdOrCtrl = e.ctrlKey || e.metaKey;
+            if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteSelectedItems(); } 
+            else if (cmdOrCtrl && e.key.toLowerCase() === 'z') { e.preventDefault(); triggerUndo(); } 
+            else if (cmdOrCtrl && e.key.toLowerCase() === 'a') { e.preventDefault(); appState.nodes.forEach(n => selectedIds.add(n.id)); refreshSelectionVisuals(); }
+        });
+
+        function forceEditSelection() {
+            try {
+                if (selectedIds.size === 1) {
+                    let id = Array.from(selectedIds)[0]; let node = appState.nodes.find(n => n.id === id);
+                    if(node) openEditor(node);
+                } else if (selectedIds.size > 1) { openEditor({ id: 'batch', type: 'batch' });
+                } else { alert("Please select a box first by clicking it, then click 'Edit Selected'."); }
+            } catch (err) { console.error("Editor Launch Failed:", err); alert("A system error blocked the editor from opening. Check console for details."); }
+        }
+
+        function openEditor(data) {
+            try {
+                document.getElementById('edit-id').value = data.id; document.getElementById('edit-type').value = data.type;
+                if (selectedIds.size > 1) {
+                    document.getElementById('editor-modal-header').innerHTML = `📝 Batch Edit (${selectedIds.size} Items) <span onclick="dismissModal()" style="cursor:pointer">&times;</span>`;
+                    document.getElementById('batch-notice').style.display = 'block'; document.getElementById('rich-text-container').style.display = 'none'; document.getElementById('bracket-settings-container').style.display = 'block';
+                    document.getElementById('lbl-start-year').innerHTML = "Start/Anchor<br><small>(DD / MM / YYYY)</small>"; document.getElementById('lbl-end-year').style.display = "block"; document.getElementById('end-date-inputs').style.display = "flex"; document.getElementById('wrap-show-date').style.display = "block"; document.getElementById('lbl-show-date').style.display = "block";
+                    ['edit-start-d','edit-start-m','edit-start-y','edit-end-d','edit-end-m','edit-end-y'].forEach(id => document.getElementById(id).value = '');
+                } else {
+                    document.getElementById('editor-modal-header').innerHTML = '📝 Edit Box Data <span onclick="dismissModal()" style="cursor:pointer">&times;</span>';
+                    document.getElementById('batch-notice').style.display = 'none'; document.getElementById('rich-text-container').style.display = 'block'; document.getElementById('edit-node-rich').innerHTML = data.content;
+                    if (data.type === 'timeline') {
+                        document.getElementById('bracket-settings-container').style.display = 'block'; document.getElementById('lbl-start-year').innerHTML = "Start Date<br><small>(DD / MM / YYYY)</small>"; document.getElementById('lbl-end-year').style.display = "block"; document.getElementById('end-date-inputs').style.display = "flex"; document.getElementById('wrap-show-date').style.display = "block"; document.getElementById('lbl-show-date').style.display = "block";
+                    } else {
+                        document.getElementById('bracket-settings-container').style.display = 'none'; document.getElementById('lbl-start-year').innerHTML = "Anchor Point<br><small>(DD / MM / YYYY)</small>"; document.getElementById('lbl-end-year').style.display = "none"; document.getElementById('end-date-inputs').style.display = "none"; document.getElementById('wrap-show-date').style.display = data.type === 'text' ? "block" : "none"; document.getElementById('lbl-show-date').style.display = data.type === 'text' ? "block" : "none";
+                    }
+                    document.getElementById('edit-start-d').value = data.sD || ''; document.getElementById('edit-start-m').value = data.sM || ''; document.getElementById('edit-start-y').value = data.sY || ''; document.getElementById('edit-end-d').value = data.eD || ''; document.getElementById('edit-end-m').value = data.eM || ''; document.getElementById('edit-end-y').value = data.eY || ''; document.getElementById('edit-show-date-label').checked = !!data.showDateLabel;
+                }
+                document.getElementById('edit-bg-color').value = data.color !== 'transparent' ? data.color : '#ffffff'; document.getElementById('edit-text-color').value = data.textColor || '#ffffff'; document.getElementById('edit-font-size').value = data.fontSize;
+                if (data.type === 'timeline' || selectedIds.size > 1) { document.getElementById('edit-bracket-color').value = data.bracketColor || data.color; document.getElementById('edit-bracket-thick').value = data.bracketThick || 3; document.getElementById('edit-bracket-height').value = data.bracketHeight || 20; document.getElementById('edit-stem-style').value = data.connectorStyle || 'flaglet'; }
+                document.getElementById('node-editor-panel').style.display = 'flex';
+            } catch (err) { console.error("Critical error in openEditor:", err); }
+        }
+
+        function commitChanges() {
+            pushToHistory();
+            let color = document.getElementById('edit-bg-color').value; let textColor = document.getElementById('edit-text-color').value; let fontSize = parseInt(document.getElementById('edit-font-size').value) || 13;
+            let bColor = document.getElementById('edit-bracket-color').value; let bThick = parseInt(document.getElementById('edit-bracket-thick').value) || 3; let bHeight = parseInt(document.getElementById('edit-bracket-height').value) || 20; let bStyle = document.getElementById('edit-stem-style').value;
+            let sD = document.getElementById('edit-start-d').value; let sM = document.getElementById('edit-start-m').value; let sY = document.getElementById('edit-start-y').value;
+            let eD = document.getElementById('edit-end-d').value; let eM = document.getElementById('edit-end-m').value; let eY = document.getElementById('edit-end-y').value;
+            let showLabel = document.getElementById('edit-show-date-label').checked;
+
+            if (selectedIds.size > 1) {
+                selectedIds.forEach(id => {
+                    let n = appState.nodes.find(node => node.id === id);
+                    if (n) {
+                        if (n.color !== 'transparent') n.color = color; n.textColor = textColor; n.fontSize = fontSize;
+                        if (sY.trim() !== '') { n.sD = sD; n.sM = sM; n.sY = sY; } if (eY.trim() !== '') { n.eD = eD; n.eM = eM; n.eY = eY; }
+                        if (n.type === 'text' || n.type === 'title') { 
+                            let newPos = convertToDecimalYear(n.sD, n.sM, n.sY); 
+                            if (newPos) { n.boxYearPos = newPos; if(appState.settings.layoutMode==='horizontal') n.boxX = calculatePos(newPos); else n.boxY = calculatePos(newPos); } 
+                        }
+                        n.showDateLabel = showLabel; if (n.type === 'timeline') { n.bracketColor = bColor; n.bracketThick = bThick; n.bracketHeight = bHeight; n.connectorStyle = bStyle; }
+                    }
+                });
+            } else {
+                let targetId = document.getElementById('edit-id').value; let n = appState.nodes.find(node => node.id === targetId);
+                if (n) {
+                    n.content = document.getElementById('edit-node-rich').innerHTML; if (n.color !== 'transparent') n.color = color; n.textColor = textColor; n.fontSize = fontSize; n.showDateLabel = showLabel;
+                    n.sD = sD; n.sM = sM; n.sY = sY; n.eD = eD; n.eM = eM; n.eY = eY;
+                    if (n.type === 'timeline') { n.bracketColor = bColor; n.bracketThick = bThick; n.bracketHeight = bHeight; n.connectorStyle = bStyle; } 
+                    else { 
+                        let newPos = convertToDecimalYear(sD, sM, sY); 
+                        if(newPos) { n.boxYearPos = newPos; if(appState.settings.layoutMode==='horizontal') n.boxX = calculatePos(newPos); else n.boxY = calculatePos(newPos); } 
+                    }
+                }
+            }
+            rebuildCanvas(); document.getElementById('node-editor-panel').style.display = 'none';
+        }
+
+        function deleteSelectedItems() { if (selectedIds.size === 0) return; pushToHistory(); appState.nodes = appState.nodes.filter(n => !selectedIds.has(n.id)); selectedIds.clear(); rebuildCanvas(); document.getElementById('node-editor-panel').style.display = 'none'; }
+        
+        function spawnNode(type) {
+            pushToHistory(); let spawnYear = Math.round(YEAR_START + ((YEAR_END - YEAR_START) / 2));
+            let spawnCross = (type === 'timeline' ? -100 : 80);
+            let newNode = {
+                id: 'n_' + Date.now(), type: type, content: type === 'title' ? 'NEW TITLE' : '<div style="text-align: center;"><b>New Entry</b></div>',
+                sD: '', sM: '', sY: spawnYear.toString(), eD: '', eM: '', eY: (spawnYear+1).toString(), showDateLabel: false,
+                boxYearPos: spawnYear, crossOffset: spawnCross, boxW: type === 'title' ? 400 : 180, boxH: 40,
+                color: type === 'title' ? 'transparent' : (type === 'timeline' ? '#27ae60' : '#e67e22'), textColor: type === 'title' ? '#2f3542' : '#ffffff', fontSize: type === 'title' ? 22 : 13
+            };
+            
+            if(appState.settings.layoutMode === 'horizontal') { 
+                newNode.boxX = calculatePos(spawnYear); newNode.boxY = AXIS_Y + spawnCross; 
+            } else { 
+                newNode.boxY = calculatePos(spawnYear); newNode.boxX = AXIS_X + spawnCross; 
+            }
+            
+            if (type === 'timeline') { newNode.bracketColor = '#27ae60'; newNode.bracketThick = 3; newNode.bracketHeight = 20; newNode.connectorStyle = 'flaglet'; }
+            appState.nodes.push(newNode); rebuildCanvas();
+        }
+
+        function openAxisSettings() {
+            document.getElementById('axis-start-year').value = YEAR_START; document.getElementById('axis-end-year').value = YEAR_END; document.getElementById('axis-stretch').value = PX_PER_YEAR; document.getElementById('stretch-val').innerText = PX_PER_YEAR + ' px/yr';
+            document.getElementById('axis-show-guides').checked = appState.settings.showGuides; document.getElementById('axis-subdiv').value = appState.settings.subdivs; document.getElementById('axis-show-grid-box').checked = appState.settings.showGridBox; document.getElementById('axis-grid-box-height').value = appState.settings.gridBoxHeight;
+            
+            document.getElementById('axis-year-color').value = appState.settings.axisYearColor;
+            document.getElementById('axis-year-size').value = appState.settings.axisYearFontSize;
+
+            document.getElementById('axis-editor-panel').style.display = 'flex';
+        }
+
+        function liveUpdateAxis() {
+            if (historyStack.length === 0 || JSON.parse(historyStack[historyStack.length-1]).nodes[0]?.boxX !== appState.nodes[0]?.boxX) pushToHistory();
+            YEAR_START = parseInt(document.getElementById('axis-start-year').value); YEAR_END = parseInt(document.getElementById('axis-end-year').value); PX_PER_YEAR = parseInt(document.getElementById('axis-stretch').value); document.getElementById('stretch-val').innerText = PX_PER_YEAR + ' px/yr';
+            
+            appState.settings.showGuides = document.getElementById('axis-show-guides').checked; 
+            appState.settings.subdivs = parseInt(document.getElementById('axis-subdiv').value); 
+            appState.settings.showGridBox = document.getElementById('axis-show-grid-box').checked; 
+            appState.settings.gridBoxHeight = parseInt(document.getElementById('axis-grid-box-height').value);
+            
+            appState.settings.axisYearColor = document.getElementById('axis-year-color').value;
+            appState.settings.axisYearFontSize = parseInt(document.getElementById('axis-year-size').value) || 14;
+            
+            drawAxisRuler(); 
+            appState.nodes.forEach(n => { 
+                if(appState.settings.layoutMode === 'horizontal') n.boxX = calculatePos(n.boxYearPos); 
+                else n.boxY = calculatePos(n.boxYearPos); 
+            });
+            rebuildCanvas();
+        }
+
+        function dismissModal() { document.querySelectorAll('.floating-panel').forEach(p => p.style.display = 'none'); }
+        
+        // PAPER TRACE
+        const pPanel = document.getElementById('paper-trace-panel'); const pBox = document.getElementById('paper-guide-box');
+        let dragPaper = false, dragPanel = false, scalePaper = false, pX, pY, pStartW, pbBaseW;
+        document.getElementById('paper-trace-panel-header').onmousedown = (e) => { dragPanel = true; pX = e.clientX - pPanel.offsetLeft; pY = e.clientY - pPanel.offsetTop; };
+        document.getElementById('paper-guide-header').onmousedown = (e) => { e.stopPropagation(); dragPaper = true; const bR = board.getBoundingClientRect(); pX = ((e.clientX - bR.left) / zoomLevel) - pBox.offsetLeft; pY = ((e.clientY - bR.top) / zoomLevel) - pBox.offsetTop; };
+        document.getElementById('paper-guide-resizer').onmousedown = (e) => { e.stopPropagation(); scalePaper = true; pX = e.clientX; pStartW = pBox.offsetWidth; let s = document.getElementById('paper-size').value; let o = document.getElementById('paper-orientation').value; pbBaseW = (s==='a4')?827:850; if(o==='landscape') pbBaseW = (s==='a4')?1169:1100; };
+        document.addEventListener('mousemove', (e) => {
+            if(dragPanel) { pPanel.style.left = (e.clientX - pX) + 'px'; pPanel.style.top = (e.clientY - pY) + 'px'; }
+            if(dragPaper) { const bR = board.getBoundingClientRect(); pBox.style.left = (((e.clientX - bR.left) / zoomLevel) - pX) + 'px'; pBox.style.top = (((e.clientY - bR.top) / zoomLevel) - pY) + 'px'; }
+            if(scalePaper) { let dx = (e.clientX - pX) / zoomLevel; document.getElementById('paper-scale').value = Math.max(0.5, (pStartW + dx) / pbBaseW); updatePaperGuide(); }
+        });
+        document.addEventListener('mouseup', () => { dragPanel = dragPaper = scalePaper = false; });
+        function togglePaperPanel() { pPanel.style.display = pPanel.style.display === 'none' ? 'flex' : 'none'; }
+        function updatePaperGuide() {
+            if (!document.getElementById('toggle-paper').checked) { pBox.style.display = 'none'; return; }
+            let s = document.getElementById('paper-size').value, o = document.getElementById('paper-orientation').value, scale = parseFloat(document.getElementById('paper-scale').value);
+            let w = (s==='a4')?827:850, h = (s==='a4')?1169:1100; if (s==='legal') h = 1400; if (o==='landscape') { let t=w; w=h; h=t; }
+            pBox.style.width = (w * scale) + 'px'; pBox.style.height = (h * scale) + 'px'; document.getElementById('paper-guide-title').innerText = `${s.toUpperCase()} ${o} @ ${scale.toFixed(1)}x`; pBox.style.display = 'block';
+        }
+
+        // PANNING
+        container.addEventListener('mousedown', (e) => {
+            if((e.button === 1 || (e.button === 0 && e.shiftKey)) && (e.target === board || e.target === centralAxis || e.target === svgLayer || e.target.classList.contains('guideline') || e.target.id === 'grid-container-box')) {
+                e.preventDefault(); isPanning = true; panStartX = e.pageX; panStartY = e.pageY; sLeft = container.scrollLeft; sTop = container.scrollTop;
+            }
+        });
+        document.addEventListener('mousemove', (e) => { if(!isPanning) return; container.scrollLeft = sLeft - (e.pageX - panStartX); container.scrollTop = sTop - (e.pageY - panStartY); });
+        document.addEventListener('mouseup', () => isPanning = false);
+        container.addEventListener('wheel', (e) => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); setZoom(e.deltaY * -0.005); } }, { passive: false });
+        function setZoom(dz) { zoomLevel = Math.max(0.2, Math.min(2.0, zoomLevel + dz)); board.style.transform = `scale(${zoomLevel})`; }
+        function resetZoom() { zoomLevel = 1.0; board.style.transform = `scale(${zoomLevel})`; }
+        
+        makeModalsDraggable();
+        function makeModalsDraggable() {
+            document.querySelectorAll('.floating-panel').forEach(panel => {
+                const header = panel.querySelector('.panel-header'); if(!header) return;
+                let isDraggingModal = false, mStartX, mStartY, mInitLeft, mInitTop;
+                header.addEventListener('mousedown', (e) => { isDraggingModal = true; mStartX = e.clientX; mStartY = e.clientY; mInitLeft = panel.offsetLeft; mInitTop = panel.offsetTop; });
+                document.addEventListener('mousemove', (e) => { if(isDraggingModal) { panel.style.left = (mInitLeft + (e.clientX - mStartX)) + 'px'; panel.style.top = (mInitTop + (e.clientY - mStartY)) + 'px'; } });
+                document.addEventListener('mouseup', () => isDraggingModal = false);
+            });
+        }
+
+        // EXPORT
+        function openExportPortal() { document.getElementById('export-popup').style.display = 'flex'; }
+        function triggerExport(format) {
+            dismissModal();
+            let pbWas = pBox.style.display; pBox.style.display = 'none';
+            document.querySelectorAll('.timeline-card, .editable-title').forEach(n => n.classList.remove('selected'));
+            document.querySelectorAll('.explicit-edit-btn').forEach(n => n.style.display = 'none');
+            
+            let minX = appState.settings.layoutMode === 'horizontal' ? calculatePos(YEAR_START) - 100 : AXIS_X - 500;
+            let maxX = appState.settings.layoutMode === 'horizontal' ? calculatePos(YEAR_END) + 100 : AXIS_X + 500;
+            let minY = appState.settings.layoutMode === 'horizontal' ? AXIS_Y - 500 : calculatePos(YEAR_END) - 100;
+            let maxY = appState.settings.layoutMode === 'horizontal' ? AXIS_Y + 500 : calculatePos(YEAR_START) + 100;
+
+            appState.nodes.forEach(n => { 
+                if (n.boxX < minX + 50) minX = n.boxX - 100; 
+                if (n.boxX + n.boxW > maxX - 50) maxX = n.boxX + n.boxW + 100; 
+                if (n.boxY < minY + 50) minY = n.boxY - 100; 
+                if (n.boxY + n.boxH > maxY - 50) maxY = n.boxY + n.boxH + 100; 
+            });
+            
+            if (appState.settings.showGridBox) {
+                if (appState.settings.layoutMode === 'horizontal') {
+                    let bottomOfGrid = AXIS_Y + appState.settings.gridBoxHeight;
+                    if (bottomOfGrid > maxY - 50) maxY = bottomOfGrid + 100;
+                } else {
+                    let edgeOfGrid = AXIS_X + appState.settings.gridBoxHeight;
+                    if (edgeOfGrid > maxX - 50) maxX = edgeOfGrid + 100;
+                }
+            }
+            
+            let cW = maxX - minX; let cH = maxY - minY;
+            let exportDiv = document.createElement('div');
+            exportDiv.style.cssText = `position:fixed;top:0;left:0;width:${cW}px;height:${cH}px;background:#fff;z-index:-9999;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;`;
+            
+            let clone = board.cloneNode(true);
+            clone.style.transform = 'none'; clone.style.cssText = `position:absolute;left:${-minX}px;top:${-minY}px;`;
+            clone.querySelectorAll('.custom-resizer').forEach(e => e.remove());
+            
+            exportDiv.appendChild(clone); document.body.appendChild(exportDiv);
+            
+            setTimeout(() => {
+                html2canvas(exportDiv, { scale: 2, logging: false }).then(canvas => {
+                    exportDiv.remove(); pBox.style.display = pbWas;
+                    document.querySelectorAll('.explicit-edit-btn').forEach(n => n.style.display = 'flex');
+                    if (format === 'png') {
+                        canvas.toBlob(blob => { let a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'Timeline_Full.png'; a.click(); });
+                    } else {
+                        const pdf = new window.jspdf.jsPDF(cW > cH ? 'l' : 'p', 'px', [cW, cH]);
+                        pdf.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, cW, cH); pdf.save('Timeline_Full.pdf');
+                    }
+                });
+            }, 200);
+        }
+
+        window.onload = initApp;
+    </script>
+</body>
+</html>
