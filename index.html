@@ -194,8 +194,8 @@
             <div class="settings-grid">
                 <label>Start Year</label> <input type="number" id="axis-start-year" value="2012" oninput="liveUpdateAxis()">
                 <label>End Year</label> <input type="number" id="axis-end-year" value="2028" oninput="liveUpdateAxis()">
-                <label>Spacing (Stretch)</label> <input type="range" id="axis-stretch" min="50" max="600" step="10" value="250" oninput="liveUpdateAxis()">
-                <label></label><span id="stretch-val" style="font-size: 12px; font-weight: bold; color: #1e90ff;">250 px/yr</span>
+                <label>Spacing (Stretch)</label> <input type="range" id="axis-stretch" min="50" max="600" step="10" value="80" oninput="liveUpdateAxis()">
+                <label></label><span id="stretch-val" style="font-size: 12px; font-weight: bold; color: #1e90ff;">80 px/yr</span>
             </div>
             
             <div class="section-title">Year Labels</div>
@@ -321,7 +321,7 @@
 
         let YEAR_START = 2011; 
         let YEAR_END = 2028;
-        let PX_PER_YEAR = 250;
+        let PX_PER_YEAR = 80;
 
         // STATE & HISTORY 
         let appState = { 
