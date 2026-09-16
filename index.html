@@ -3,9 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <title>Ultimate Timeline Architecture Studio</title>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-    <style>
+            <style>
         :root { --bg-main: #f8f9fa; --toolbar-bg: #1e272e; --text-light: #f1f2f6; --accent-blue: #1e90ff; --axis-color: #2f3542; }
         body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background-color: var(--bg-main); display: flex; flex-direction: column; height: 100vh; overflow: hidden; user-select: none; }
         
@@ -40,7 +38,7 @@
         #svg-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 7; }
 
         /* PAPER TRACE UI */
-        #paper-trace-panel { display:none; position: absolute; top: 80px; left: 20px; background: #ffffff; padding: 12px 16px; border-radius: 8px; box-shadow: 0 8px 25px rgba(0,0,0,0.25); z-index: 10000; font-size: 12px; color: #2f3542; border: 1px solid #ced6e0; display: flex; flex-direction: column; gap: 10px; width: 240px; transition: opacity 0.2s ease; }
+        #paper-trace-panel { position: absolute; top: 80px; left: 20px; background: #ffffff; padding: 12px 16px; border-radius: 8px; box-shadow: 0 8px 25px rgba(0,0,0,0.25); z-index: 10000; font-size: 12px; color: #2f3542; border: 1px solid #ced6e0; display: flex; flex-direction: column; gap: 10px; width: 240px; transition: opacity 0.2s ease; }
         #paper-trace-panel-header { font-weight: bold; font-size: 13px; border-bottom: 1px solid #f1f2f6; padding-bottom: 8px; margin-bottom: 4px; display: flex; justify-content: space-between; cursor: move; user-select: none; }
         .paper-control-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
         .paper-control-row select, .paper-control-row input[type="range"] { flex-grow: 1; }
@@ -55,8 +53,8 @@
         .timeline-card { box-shadow: 0 4px 10px rgba(0,0,0,0.2); }
         .editable-title { font-weight: 900; letter-spacing: 2px; z-index: 20; outline: none; border: 2px solid transparent; }
         
-        .timeline-card .date-banner { font-size: 10px; font-weight: bold; opacity: 0.8; margin-bottom: 2px; border-bottom: 1px solid rgba(255,255,255,0.3); padding-bottom: 2px; letter-spacing: 1px; text-transform: uppercase; padding-right: 18px; }
-        .timeline-card .rich-content, .editable-title .rich-content { pointer-events: none; line-height: 1.25; width: 100%; height: 100%; overflow: visible; white-space: normal; word-break: break-word; }
+        .timeline-card .date-banner { font-size: 12px; font-weight: bold; opacity: 0.8; margin-bottom: 2px; border-bottom: 1px solid rgba(255,255,255,0.3); padding-bottom: 2px; letter-spacing: 1px; text-transform: uppercase; padding-right: 18px; }
+        .timeline-card .rich-content, .editable-title .rich-content { pointer-events: none; line-height: 1.35; width: 100%; height: 100%; overflow: visible; white-space: normal; word-break: break-word; }
         .timeline-card .rich-content ul, .editable-title .rich-content ul { margin: 4px 0 4px 14px; padding: 0; }
         
         .selected { outline: 3px solid #ffa502 !important; box-shadow: 0 0 15px rgba(255, 165, 2, 0.6) !important; z-index: 9999 !important; }
@@ -98,12 +96,6 @@
         .section-title { font-size: 11px; font-weight: bold; color: #1e90ff; text-transform: uppercase; margin-bottom: 10px; border-bottom: 1px solid #1e90ff; padding-bottom: 4px; }
         
         #batch-notice { display: none; background: #e3f2fd; color: #0984e3; padding: 10px; border-radius: 4px; font-weight: bold; font-size: 12px; margin-bottom: 15px; border: 1px solid #74b9ff; }
-    
-        #paper-fab { position: fixed; left: 18px; bottom: 18px; z-index: 10001; width: 48px; height: 48px; border-radius: 50%; padding:0; font-size:20px; background:#263445; color:#fff; box-shadow:0 6px 18px rgba(0,0,0,.22); border:1px solid rgba(255,255,255,.18); }
-        #paper-fab:hover { background:#34495e; }
-        .month-guide { opacity:.8; }
-        .axis-band { position:absolute; pointer-events:none; z-index:1; }
-        #fit-timeline-btn { background:#57606f; }
     </style>
 </head>
 <body>
@@ -128,7 +120,6 @@
         <div class="toolbar-group">
             <button onclick="setZoom(0.1)">🔍+</button>
             <button onclick="setZoom(-0.1)">🔍-</button>
-            <button id="fit-timeline-btn" onclick="fitTimelineView()">⌂ Fit Timeline</button>
         </div>
         <div class="toolbar-group">
             <button id="btn-layout-toggle" class="btn-purple" onclick="toggleLayoutMode()">🔄 Vertical Mode</button>
@@ -148,9 +139,9 @@
         </div>
     </div>
 
-    <button id="paper-fab" type="button" onclick="togglePaperPanel()" title="Paper settings">📄</button>
+    <button id="paper-fab" onclick="togglePaperPanel()" title="Paper settings" aria-label="Paper settings" style="position:fixed;left:20px;bottom:20px;width:52px;height:52px;border-radius:50%;padding:0;background:#1e272e;color:white;font-size:22px;z-index:10001;box-shadow:0 6px 18px rgba(0,0,0,.28);">📄</button>
 
-    <div id="paper-trace-panel">
+    <div id="paper-trace-panel" style="display:none;">
         <div id="paper-trace-panel-header">
             <span>📄 Paper Trace Controls</span>
             <button onclick="togglePaperPanel()" style="background:none; border:none; color:#ff4757; cursor:pointer;">&times;</button>
@@ -219,6 +210,7 @@
                     <option value="1">None (Full Years Only)</option>
                     <option value="2">Mid-Year Marks</option>
                     <option value="4">Quarter Marks</option>
+                    <option value="12">Monthly Marks</option>
                 </select>
 
                 <label>Guidelines</label> 
@@ -337,11 +329,11 @@
             settings: { 
                 layoutMode: 'horizontal',
                 showGuides: true, 
-                subdivs: 1, 
+                subdivs: 12, 
                 showGridBox: false, 
                 gridBoxHeight: 800,
                 axisYearColor: '#7f8c8d',
-                axisYearFontSize: 14
+                axisYearFontSize: 16
             } 
         };
         let historyStack = [];
@@ -420,8 +412,13 @@
             
             appState.nodes.forEach(n => {
                 if (appState.settings.layoutMode === 'horizontal') {
-                    n.boxX = calculatePos(n.boxYearPos);
+                    n.boxX = n.pinLeft ? 70 : calculatePos(n.boxYearPos);
                     n.boxY = AXIS_Y + n.crossOffset;
+                    if (n.standaloneBar) {
+                        let s = convertToDecimalYear(n.sD, n.sM, n.sY);
+                        let e = convertToDecimalYear(n.eD, n.eM, n.eY);
+                        if (s && e) { n.boxX = calculatePos(s); n.boxW = Math.max(220, Math.abs(calculatePos(e) - calculatePos(s))); }
+                    }
                 } else {
                     n.boxY = calculatePos(n.boxYearPos);
                     n.boxX = AXIS_X + n.crossOffset;
@@ -472,24 +469,31 @@
             dismissModal();
         }
 
-        // 🌟 PRE-FILLED WITH EXACT CV DATA 🌟
+        // 🌟 PRE-FILLED PORTFOLIO DATA — CLEAN INITIAL PRESENTATION 🌟
+        // Section titles are pinned to the left on first load. Skills are shown as
+        // stacked duration bars so the timeline reads clearly at a glance.
         const defaultData = [
-            { id: 't1', type: 'title', content: 'EDUCATION', sY: '2012', boxYearPos: 2012, boxY: 1200, boxW: 300, boxH: 40, color: 'transparent', textColor: '#8e44ad', fontSize: 20 },
-            { id: 't2', type: 'title', content: 'WORK EXPERIENCE', sY: '2017', boxYearPos: 2017, boxY: 1300, boxW: 300, boxH: 40, color: 'transparent', textColor: '#1f77b4', fontSize: 20 },
-            { id: 't3', type: 'title', content: 'CORE SKILLS & COMPETENCIES', sY: '2018', boxYearPos: 2018, boxY: 1560, boxW: 400, boxH: 40, color: 'transparent', textColor: '#d35400', fontSize: 20 },
-            { id: 'edu1', type: 'timeline', content: '<div style="text-align: center;"><b>BS Biology</b><br>Polytechnic University of the Philippines</div>', sM: '06', sY: '2012', eM: '05', eY: '2017', showDateLabel: true, boxYearPos: 2014.5, boxY: 1240, boxW: 240, boxH: 60, color: '#8e44ad', textColor: '#ffffff', bracketHeight: 40 },
-            { id: 'edu2', type: 'timeline', content: '<div style="text-align: center;"><b>MS Biology</b><br>University of Debrecen, Hungary</div>', sM: '08', sY: '2019', eM: '06', eY: '2021', showDateLabel: true, boxYearPos: 2020.2, boxY: 1240, boxW: 220, boxH: 60, color: '#8e44ad', textColor: '#ffffff', bracketHeight: 40 },
-            { id: 'exp1', type: 'timeline', content: '<div style="text-align: center;"><b>Science Tutor</b><br>Acts Achi & Ahia</div>', sM: '06', sY: '2017', eM: '10', eY: '2017', showDateLabel: false, boxYearPos: 2017.2, boxY: 1400, boxW: 140, boxH: 50, color: '#1f77b4', textColor: '#ffffff' },
-            { id: 'exp2', type: 'timeline', content: '<div style="text-align: center;"><b>SHS Mentor</b><br>AMA Online Ed</div>', sM: '11', sY: '2017', eM: '08', eY: '2019', showDateLabel: false, boxYearPos: 2018.5, boxY: 1340, boxW: 150, boxH: 50, color: '#1f77b4', textColor: '#ffffff' },
-            { id: 'exp3', type: 'timeline', content: '<div style="text-align: center;"><b>Faculty Member</b><br>Univ of San Agustin</div>', sM: '09', sY: '2021', eM: '01', eY: '2023', showDateLabel: false, boxYearPos: 2022, boxY: 1400, boxW: 160, boxH: 50, color: '#1f77b4', textColor: '#ffffff' },
-            { id: 'exp4', type: 'timeline', content: '<div style="text-align: center;"><b>Senior Tech Aide</b><br>UP Resilience Inst</div>', sM: '07', sY: '2022', eM: '12', eY: '2022', showDateLabel: false, boxYearPos: 2022.5, boxY: 1320, boxW: 160, boxH: 50, color: '#1f77b4', textColor: '#ffffff' },
-            { id: 'exp5', type: 'timeline', content: '<div style="text-align: center;"><b>Asst Professor 3</b><br>Centro Escolar Univ</div>', sM: '02', sY: '2023', eM: '06', eY: '2023', showDateLabel: false, boxYearPos: 2023.2, boxY: 1420, boxW: 160, boxH: 50, color: '#1f77b4', textColor: '#ffffff' },
-            { id: 'exp6', type: 'timeline', content: '<div style="text-align: center;"><b>Lecturer 5</b><br>Far Eastern University</div>', sM: '06', sY: '2023', eM: '05', eY: '2026', showDateLabel: true, boxYearPos: 2024.5, boxY: 1320, boxW: 200, boxH: 60, color: '#1f77b4', textColor: '#ffffff' },
-            { id: 'exp7', type: 'timeline', content: '<div style="text-align: center;"><b>Part-time Faculty</b><br>Philippine Women\'s Univ</div>', sM: '11', sY: '2024', eM: '02', eY: '2026', showDateLabel: false, boxYearPos: 2025.2, boxY: 1400, boxW: 180, boxH: 60, color: '#1f77b4', textColor: '#ffffff' },
-            { id: 'sk1', type: 'text', content: '<div style="text-align: center;"><b>GIS & Spatial Analysis</b></div>', sY: '2018', boxYearPos: 2018, boxY: 1620, boxW: 180, boxH: 40, color: '#e67e22', textColor: '#ffffff' },
-            { id: 'sk2', type: 'text', content: '<div style="text-align: center;"><b>R & Python Programming</b></div>', sY: '2020', boxYearPos: 2020, boxY: 1620, boxW: 200, boxH: 40, color: '#e67e22', textColor: '#ffffff' },
-            { id: 'sk3', type: 'text', content: '<div style="text-align: center;"><b>Computational Modelling</b></div>', sY: '2022', boxYearPos: 2022, boxY: 1620, boxW: 200, boxH: 40, color: '#e67e22', textColor: '#ffffff' },
-            { id: 'sk4', type: 'text', content: '<div style="text-align: center;"><b>Ecological Research</b></div>', sY: '2024', boxYearPos: 2024, boxY: 1620, boxW: 180, boxH: 40, color: '#e67e22', textColor: '#ffffff' }
+            { id: 't1', type: 'title', pinLeft: true, content: 'EDUCATION', sY: '2012', boxYearPos: 2012, boxY: 1185, boxW: 340, boxH: 46, color: 'transparent', textColor: '#8e44ad', fontSize: 24 },
+            { id: 't2', type: 'title', pinLeft: true, content: 'WORK EXPERIENCE', sY: '2017', boxYearPos: 2017, boxY: 1310, boxW: 360, boxH: 46, color: 'transparent', textColor: '#1f77b4', fontSize: 24 },
+            { id: 't3', type: 'title', pinLeft: true, content: 'CORE SKILLS & COMPETENCIES', sY: '2016', boxYearPos: 2016, boxY: 1570, boxW: 440, boxH: 46, color: 'transparent', textColor: '#d35400', fontSize: 24 },
+
+            { id: 'edu1', type: 'timeline', content: '<div style="text-align: center;"><b>BS Biology</b><br>Polytechnic University of the Philippines</div>', sM: '06', sY: '2012', eM: '05', eY: '2017', showDateLabel: true, boxYearPos: 2014.5, boxY: 1218, boxW: 260, boxH: 70, color: '#8e44ad', textColor: '#ffffff', fontSize: 15, bracketHeight: 40 },
+            { id: 'edu2', type: 'timeline', content: '<div style="text-align: center;"><b>MS Biology</b><br>University of Debrecen, Hungary</div>', sM: '08', sY: '2019', eM: '06', eY: '2021', showDateLabel: true, boxYearPos: 2020.2, boxY: 1218, boxW: 245, boxH: 70, color: '#8e44ad', textColor: '#ffffff', fontSize: 15, bracketHeight: 40 },
+
+            { id: 'exp1', type: 'timeline', content: '<div style="text-align: center;"><b>Science Tutor</b><br>Acts Achi & Ahia</div>', sM: '06', sY: '2017', eM: '10', eY: '2017', showDateLabel: false, boxYearPos: 2017.2, boxY: 1415, boxW: 155, boxH: 58, color: '#1f77b4', textColor: '#ffffff', fontSize: 15 },
+            { id: 'exp2', type: 'timeline', content: '<div style="text-align: center;"><b>SHS Mentor</b><br>AMA Online Ed</div>', sM: '11', sY: '2017', eM: '08', eY: '2019', showDateLabel: false, boxYearPos: 2018.5, boxY: 1345, boxW: 165, boxH: 58, color: '#1f77b4', textColor: '#ffffff', fontSize: 15 },
+            { id: 'exp3', type: 'timeline', content: '<div style="text-align: center;"><b>Faculty Member</b><br>Univ of San Agustin</div>', sM: '09', sY: '2021', eM: '01', eY: '2023', showDateLabel: false, boxYearPos: 2022, boxY: 1415, boxW: 175, boxH: 58, color: '#1f77b4', textColor: '#ffffff', fontSize: 15 },
+            { id: 'exp4', type: 'timeline', content: '<div style="text-align: center;"><b>Senior Tech Aide</b><br>UP Resilience Inst</div>', sM: '07', sY: '2022', eM: '12', eY: '2022', showDateLabel: false, boxYearPos: 2022.5, boxY: 1335, boxW: 175, boxH: 58, color: '#1f77b4', textColor: '#ffffff', fontSize: 15 },
+            { id: 'exp5', type: 'timeline', content: '<div style="text-align: center;"><b>Asst Professor 3</b><br>Centro Escolar Univ</div>', sM: '02', sY: '2023', eM: '06', eY: '2023', showDateLabel: false, boxYearPos: 2023.2, boxY: 1455, boxW: 180, boxH: 58, color: '#1f77b4', textColor: '#ffffff', fontSize: 15 },
+            { id: 'exp6', type: 'timeline', content: '<div style="text-align: center;"><b>Lecturer 5</b><br>Far Eastern University</div>', sM: '06', sY: '2023', eM: '05', eY: '2026', showDateLabel: true, boxYearPos: 2024.5, boxY: 1335, boxW: 220, boxH: 70, color: '#1f77b4', textColor: '#ffffff', fontSize: 15 },
+            { id: 'exp7', type: 'timeline', content: '<div style="text-align: center;"><b>Part-time Faculty</b><br>Philippine Women\'s Univ</div>', sM: '11', sY: '2024', eM: '02', eY: '2026', showDateLabel: false, boxYearPos: 2025.2, boxY: 1425, boxW: 205, boxH: 65, color: '#1f77b4', textColor: '#ffffff', fontSize: 15 },
+
+            // Skills are independent duration bars. They deliberately do not draw
+            // bracket connectors to the central axis, keeping this section clean.
+            { id: 'sk4', type: 'timeline', standaloneBar: true, content: '<div style="display:flex;justify-content:space-between;gap:12px;align-items:center;"><b>Ecological Research</b><span style="font-size:12px;opacity:.92;white-space:nowrap;">2016–Present</span></div>', sM: '01', sY: '2016', eM: '09', eY: '2026', showDateLabel: false, boxYearPos: 2016, boxY: 1630, boxW: 300, boxH: 46, color: '#e67e22', textColor: '#ffffff', fontSize: 15 },
+            { id: 'sk2', type: 'timeline', standaloneBar: true, content: '<div style="display:flex;justify-content:space-between;gap:12px;align-items:center;"><b>R &amp; Python Programming</b><span style="font-size:12px;opacity:.92;white-space:nowrap;">2019–Present</span></div>', sM: '01', sY: '2019', eM: '09', eY: '2026', showDateLabel: false, boxYearPos: 2019, boxY: 1686, boxW: 300, boxH: 46, color: '#e67e22', textColor: '#ffffff', fontSize: 15 },
+            { id: 'sk3', type: 'timeline', standaloneBar: true, content: '<div style="display:flex;justify-content:space-between;gap:12px;align-items:center;"><b>Computational Modelling</b><span style="font-size:12px;opacity:.92;white-space:nowrap;">2020–Present</span></div>', sM: '01', sY: '2020', eM: '09', eY: '2026', showDateLabel: false, boxYearPos: 2020, boxY: 1742, boxW: 300, boxH: 46, color: '#e67e22', textColor: '#ffffff', fontSize: 15 },
+            { id: 'sk1', type: 'timeline', standaloneBar: true, content: '<div style="display:flex;justify-content:space-between;gap:12px;align-items:center;"><b>GIS &amp; Spatial Analysis</b><span style="font-size:12px;opacity:.92;white-space:nowrap;">2020–Present</span></div>', sM: '01', sY: '2020', eM: '09', eY: '2026', showDateLabel: false, boxYearPos: 2020, boxY: 1798, boxW: 300, boxH: 46, color: '#e67e22', textColor: '#ffffff', fontSize: 15 }
         ];
 
         function drawAxisRuler() {
@@ -500,29 +504,9 @@
             let gridBoxHeight = parseInt(document.getElementById('axis-grid-box-height')?.value || 800);
             
             let yearColor = appState.settings.axisYearColor || '#7f8c8d';
-            let yearSize = appState.settings.axisYearFontSize || 14;
+            let yearSize = appState.settings.axisYearFontSize || 16;
             
-            document.querySelectorAll('.year-marker, .year-label, .guideline, .axis-band, #grid-container-box').forEach(e => e.remove());
-
-            // Automatic month guides spanning the working area.
-            if (appState.settings.layoutMode === 'horizontal') {
-                for (let y = YEAR_START; y < YEAR_END; y++) {
-                    const band = document.createElement('div');
-                    band.className = 'axis-band';
-                    band.style.left = calculatePos(y) + 'px';
-                    band.style.top = (AXIS_Y - 420) + 'px';
-                    band.style.width = PX_PER_YEAR + 'px';
-                    band.style.height = '900px';
-                    if ((y - YEAR_START) % 2 === 0) band.style.background = 'rgba(30,144,255,.025)';
-                    board.appendChild(band);
-                    for (let m=1; m<12; m++) {
-                        const g=document.createElement('div'); g.className='guideline month-guide';
-                        g.style.left=calculatePos(y+m/12)+'px'; g.style.top=(AXIS_Y-420)+'px'; g.style.height='900px'; g.style.width='0';
-                        g.style.borderLeft=(m%3===0?'1px dashed rgba(47,53,66,.16)':'1px solid rgba(47,53,66,.07)');
-                        board.appendChild(g);
-                    }
-                }
-            }
+            document.querySelectorAll('.year-marker, .year-label, .guideline, #grid-container-box').forEach(e => e.remove());
             
             if (appState.settings.layoutMode === 'horizontal') {
                 centralAxis.style.top = AXIS_Y + 'px'; centralAxis.style.left = '50px';
@@ -554,8 +538,16 @@
                 if (showGuides) {
                     let guide = document.createElement('div'); guide.className = 'guideline';
                     guide.style.borderLeft = '2px dashed rgba(47, 53, 66, 0.3)';
-                    if (appState.settings.layoutMode === 'horizontal') { guide.style.left = pos + 'px'; guide.style.top = AXIS_Y + 'px'; guide.style.height = showGridBox ? gridBoxHeight + 'px' : '2000px'; guide.style.borderTop = 'none'; guide.style.width = '0'; }
-                    else { guide.style.top = pos + 'px'; guide.style.left = AXIS_X + 'px'; guide.style.width = showGridBox ? gridBoxHeight + 'px' : '2000px'; guide.style.borderTop = '2px dashed rgba(47, 53, 66, 0.3)'; guide.style.borderLeft = 'none'; guide.style.height = '0'; }
+                    if (appState.settings.layoutMode === 'horizontal') {
+                        let guideTop = showGridBox ? AXIS_Y : AXIS_Y - 360;
+                        let guideHeight = showGridBox ? gridBoxHeight : 760;
+                        guide.style.left = pos + 'px'; guide.style.top = guideTop + 'px'; guide.style.height = guideHeight + 'px'; guide.style.borderTop = 'none'; guide.style.width = '0';
+                    }
+                    else {
+                        let guideLeft = showGridBox ? AXIS_X : AXIS_X - 560;
+                        let guideWidth = showGridBox ? gridBoxHeight : 1120;
+                        guide.style.top = pos + 'px'; guide.style.left = guideLeft + 'px'; guide.style.width = guideWidth + 'px'; guide.style.borderTop = '2px dashed rgba(47, 53, 66, 0.3)'; guide.style.borderLeft = 'none'; guide.style.height = '0';
+                    }
                     board.appendChild(guide);
                 }
 
@@ -584,34 +576,56 @@
                             subMarker.style.top = subPx + 'px'; subMarker.style.left = (AXIS_X - 6) + 'px'; subMarker.style.width = '12px'; subMarker.style.height = '2px';
                         }
                         board.appendChild(subMarker);
+
+                        // Monthly subdivision guides extend automatically through the content area.
+                        if (showGuides && subDivs === 12) {
+                            let monthGuide = document.createElement('div');
+                            monthGuide.className = 'guideline';
+                            monthGuide.style.opacity = (s % 3 === 0) ? '0.7' : '0.42';
+                            if (appState.settings.layoutMode === 'horizontal') {
+                                let guideTop = showGridBox ? AXIS_Y : AXIS_Y - 360;
+                                let guideHeight = showGridBox ? gridBoxHeight : 760;
+                                monthGuide.style.left = subPx + 'px';
+                                monthGuide.style.top = guideTop + 'px';
+                                monthGuide.style.height = guideHeight + 'px';
+                                monthGuide.style.width = '0';
+                                monthGuide.style.borderLeft = (s % 3 === 0) ? '1px dashed rgba(47,53,66,0.16)' : '1px solid rgba(47,53,66,0.09)';
+                            } else {
+                                let guideLeft = showGridBox ? AXIS_X : AXIS_X - 560;
+                                let guideWidth = showGridBox ? gridBoxHeight : 1120;
+                                monthGuide.style.top = subPx + 'px';
+                                monthGuide.style.left = guideLeft + 'px';
+                                monthGuide.style.width = guideWidth + 'px';
+                                monthGuide.style.height = '0';
+                                monthGuide.style.borderTop = (s % 3 === 0) ? '1px dashed rgba(47,53,66,0.16)' : '1px solid rgba(47,53,66,0.09)';
+                            }
+                            board.appendChild(monthGuide);
+                        }
                     }
                 }
-            }
-        }
-
-        function fitTimelineView() {
-            if (!appState.nodes.length) return;
-            zoomLevel = 1.0;
-            board.style.transform = 'scale(1)';
-            // Show the actual portfolio rows around the central axis instead of empty canvas.
-            if (appState.settings.layoutMode === 'horizontal') {
-                const minX = Math.max(0, calculatePos(YEAR_START) - 80);
-                container.scrollLeft = minX;
-                container.scrollTop = Math.max(0, AXIS_Y - Math.round(container.clientHeight * 0.48));
-            } else {
-                container.scrollLeft = Math.max(0, AXIS_X - Math.round(container.clientWidth * 0.48));
-                container.scrollTop = Math.max(0, calculatePos(YEAR_END) - 80);
             }
         }
 
         function initApp() {
             appState.nodes = defaultData.map(d => {
                 let cross = d.boxY ? (d.boxY - AXIS_Y) : 0;
+                let startDec = convertToDecimalYear(d.sD, d.sM, d.sY);
+                let endDec = convertToDecimalYear(d.eD, d.eM, d.eY);
+                let initialX = d.pinLeft ? 70 : calculatePos(d.boxYearPos);
+                let initialW = d.boxW;
+
+                // Standalone skill bars visually span their actual date range.
+                if (d.standaloneBar && startDec && endDec) {
+                    initialX = calculatePos(startDec);
+                    initialW = Math.max(220, Math.abs(calculatePos(endDec) - calculatePos(startDec)));
+                }
+
                 return { 
                     ...d, 
-                    fontSize: d.fontSize || 13, 
+                    fontSize: d.fontSize || 15, 
                     crossOffset: cross,
-                    boxX: calculatePos(d.boxYearPos), 
+                    boxX: initialX,
+                    boxW: initialW,
                     boxY: AXIS_Y + cross,
                     bracketColor: d.bracketColor || d.color, 
                     bracketThick: d.bracketThick || 3, 
@@ -632,7 +646,7 @@
             rebuildCanvas(); 
             updatePaperGuide(); 
             makeModalsDraggable();
-            requestAnimationFrame(() => fitTimelineView());
+            container.scrollLeft = 0; container.scrollTop = Math.max(0, AXIS_Y - (container.clientHeight * 0.38));
         }
 
         // 🌟 DYNAMIC RENDERING SORT FOR Z-INDEX (Longest Blocks rendered first in background) 🌟
@@ -679,7 +693,7 @@
                           <div class="custom-resizer" title="Drag to Resize"></div>`;
             el.innerHTML = htmlInner; board.appendChild(el);
             
-            if (data.type === 'timeline') drawSVGConnections(data);
+            if (data.type === 'timeline' && !data.standaloneBar) drawSVGConnections(data);
             attachDragController(el, data);
         }
         
@@ -843,7 +857,7 @@
                     let dx = (e.clientX - startMouseX) / zoomLevel; let dy = (e.clientY - startMouseY) / zoomLevel;
                     data.boxW = Math.max(40, initW + dx); data.boxH = Math.max(30, initH + dy);
                     el.style.width = data.boxW + 'px'; el.style.height = data.boxH + 'px';
-                    if (data.type === 'timeline') drawSVGConnections(data);
+                    if (data.type === 'timeline' && !data.standaloneBar) drawSVGConnections(data);
                 } else if (dragging) {
                     moved = true;
                     const boardRect = board.getBoundingClientRect();
@@ -912,7 +926,7 @@
                                 nodeData.crossOffset = nodeData.boxX - AXIS_X;
                             }
                             
-                            if (nodeData.type === 'timeline') drawSVGConnections(nodeData);
+                            if (nodeData.type === 'timeline' && !nodeData.standaloneBar) drawSVGConnections(nodeData);
                         }
                     });
                 }
@@ -1015,7 +1029,14 @@
                 if (n) {
                     n.content = document.getElementById('edit-node-rich').innerHTML; if (n.color !== 'transparent') n.color = color; n.textColor = textColor; n.fontSize = fontSize; n.showDateLabel = showLabel;
                     n.sD = sD; n.sM = sM; n.sY = sY; n.eD = eD; n.eM = eM; n.eY = eY;
-                    if (n.type === 'timeline') { n.bracketColor = bColor; n.bracketThick = bThick; n.bracketHeight = bHeight; n.connectorStyle = bStyle; } 
+                    if (n.type === 'timeline') { 
+                        n.bracketColor = bColor; n.bracketThick = bThick; n.bracketHeight = bHeight; n.connectorStyle = bStyle;
+                        if (n.standaloneBar && appState.settings.layoutMode === 'horizontal') {
+                            let s = convertToDecimalYear(n.sD, n.sM, n.sY);
+                            let e = convertToDecimalYear(n.eD, n.eM, n.eY);
+                            if (s && e) { n.boxYearPos = s; n.boxX = calculatePos(s); n.boxW = Math.max(220, Math.abs(calculatePos(e) - calculatePos(s))); }
+                        }
+                    } 
                     else { 
                         let newPos = convertToDecimalYear(sD, sM, sY); 
                         if(newPos) { n.boxYearPos = newPos; if(appState.settings.layoutMode==='horizontal') n.boxX = calculatePos(newPos); else n.boxY = calculatePos(newPos); } 
@@ -1071,8 +1092,14 @@
             
             drawAxisRuler(); 
             appState.nodes.forEach(n => { 
-                if(appState.settings.layoutMode === 'horizontal') n.boxX = calculatePos(n.boxYearPos); 
-                else n.boxY = calculatePos(n.boxYearPos); 
+                if(appState.settings.layoutMode === 'horizontal') {
+                    n.boxX = n.pinLeft ? 70 : calculatePos(n.boxYearPos);
+                    if (n.standaloneBar) {
+                        let s = convertToDecimalYear(n.sD, n.sM, n.sY);
+                        let e = convertToDecimalYear(n.eD, n.eM, n.eY);
+                        if (s && e) { n.boxX = calculatePos(s); n.boxW = Math.max(220, Math.abs(calculatePos(e) - calculatePos(s))); }
+                    }
+                } else n.boxY = calculatePos(n.boxYearPos); 
             });
             rebuildCanvas();
         }
@@ -1091,9 +1118,12 @@
             if(scalePaper) { let dx = (e.clientX - pX) / zoomLevel; document.getElementById('paper-scale').value = Math.max(0.5, (pStartW + dx) / pbBaseW); updatePaperGuide(); }
         });
         document.addEventListener('mouseup', () => { dragPanel = dragPaper = scalePaper = false; });
-        function togglePaperPanel() {
-            const panel = document.getElementById('paper-trace-panel');
-            panel.style.display = (panel.style.display === 'flex') ? 'none' : 'flex';
+        function togglePaperPanel() { pPanel.style.display = getComputedStyle(pPanel).display === 'none' ? 'flex' : 'none'; }
+        function updatePaperGuide() {
+            if (!document.getElementById('toggle-paper').checked) { pBox.style.display = 'none'; return; }
+            let s = document.getElementById('paper-size').value, o = document.getElementById('paper-orientation').value, scale = parseFloat(document.getElementById('paper-scale').value);
+            let w = (s==='a4')?827:850, h = (s==='a4')?1169:1100; if (s==='legal') h = 1400; if (o==='landscape') { let t=w; w=h; h=t; }
+            pBox.style.width = (w * scale) + 'px'; pBox.style.height = (h * scale) + 'px'; document.getElementById('paper-guide-title').innerText = `${s.toUpperCase()} ${o} @ ${scale.toFixed(1)}x`; pBox.style.display = 'block';
         }
 
         // PANNING
@@ -1121,7 +1151,47 @@
 
         // EXPORT
         function openExportPortal() { document.getElementById('export-popup').style.display = 'flex'; }
-        function triggerExport(format) {
+
+        function loadExternalScript(src, readyCheck) {
+            return new Promise((resolve, reject) => {
+                if (readyCheck()) { resolve(); return; }
+                let existing = document.querySelector(`script[data-runtime-src="${src}"]`);
+                if (existing) {
+                    existing.addEventListener('load', () => readyCheck() ? resolve() : reject(new Error('Library failed to initialize')), { once: true });
+                    existing.addEventListener('error', () => reject(new Error('Library failed to load')), { once: true });
+                    return;
+                }
+                let script = document.createElement('script');
+                script.src = src;
+                script.async = true;
+                script.dataset.runtimeSrc = src;
+                script.onload = () => readyCheck() ? resolve() : reject(new Error('Library failed to initialize'));
+                script.onerror = () => reject(new Error('Library failed to load'));
+                document.head.appendChild(script);
+            });
+        }
+
+        async function ensureExportLibraries(format) {
+            await loadExternalScript(
+                'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js',
+                () => typeof window.html2canvas === 'function'
+            );
+            if (format === 'pdf') {
+                await loadExternalScript(
+                    'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
+                    () => !!(window.jspdf && window.jspdf.jsPDF)
+                );
+            }
+        }
+
+        async function triggerExport(format) {
+            try {
+                await ensureExportLibraries(format);
+            } catch (err) {
+                console.error('Export library loading failed:', err);
+                alert('Export tools could not load. Please check your internet connection and try again.');
+                return;
+            }
             dismissModal();
             let pbWas = pBox.style.display; pBox.style.display = 'none';
             document.querySelectorAll('.timeline-card, .editable-title').forEach(n => n.classList.remove('selected'));
@@ -1173,7 +1243,17 @@
             }, 200);
         }
 
-        window.onload = initApp;
+        // Robust boot: the script is already at the end of <body>, so the UI can initialize immediately.
+        // This avoids a blank canvas in embedded previews where window.onload may not fire as expected.
+        let timelineAppStarted = false;
+        function startTimelineApp() {
+            if (timelineAppStarted) return;
+            timelineAppStarted = true;
+            initApp();
+            pPanel.style.display = 'none';
+        }
+        startTimelineApp();
+        window.addEventListener('load', startTimelineApp, { once: true });
     </script>
 </body>
 </html>
