@@ -40,7 +40,7 @@
         #svg-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 7; }
 
         /* PAPER TRACE UI */
-        #paper-trace-panel { position: absolute; top: 80px; left: 20px; background: #ffffff; padding: 12px 16px; border-radius: 8px; box-shadow: 0 8px 25px rgba(0,0,0,0.25); z-index: 10000; font-size: 12px; color: #2f3542; border: 1px solid #ced6e0; display: flex; flex-direction: column; gap: 10px; width: 240px; transition: opacity 0.2s ease; }
+        #paper-trace-panel { display:none; position: absolute; top: 80px; left: 20px; background: #ffffff; padding: 12px 16px; border-radius: 8px; box-shadow: 0 8px 25px rgba(0,0,0,0.25); z-index: 10000; font-size: 12px; color: #2f3542; border: 1px solid #ced6e0; display: flex; flex-direction: column; gap: 10px; width: 240px; transition: opacity 0.2s ease; }
         #paper-trace-panel-header { font-weight: bold; font-size: 13px; border-bottom: 1px solid #f1f2f6; padding-bottom: 8px; margin-bottom: 4px; display: flex; justify-content: space-between; cursor: move; user-select: none; }
         .paper-control-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
         .paper-control-row select, .paper-control-row input[type="range"] { flex-grow: 1; }
@@ -98,13 +98,18 @@
         .section-title { font-size: 11px; font-weight: bold; color: #1e90ff; text-transform: uppercase; margin-bottom: 10px; border-bottom: 1px solid #1e90ff; padding-bottom: 4px; }
         
         #batch-notice { display: none; background: #e3f2fd; color: #0984e3; padding: 10px; border-radius: 4px; font-weight: bold; font-size: 12px; margin-bottom: 15px; border: 1px solid #74b9ff; }
+    
+        #paper-fab { position: fixed; left: 18px; bottom: 18px; z-index: 10001; width: 48px; height: 48px; border-radius: 50%; padding:0; font-size:20px; background:#263445; color:#fff; box-shadow:0 6px 18px rgba(0,0,0,.22); border:1px solid rgba(255,255,255,.18); }
+        #paper-fab:hover { background:#34495e; }
+        .month-guide { opacity:.8; }
+        .axis-band { position:absolute; pointer-events:none; z-index:1; }
+        #fit-timeline-btn { background:#57606f; }
     </style>
 </head>
 <body>
     <div id="toolbar">
         <div class="toolbar-group">
             <button class="active-btn">🖱️ Marquee | Shift+Pan</button>
-            <button onclick="togglePaperPanel()">📄 Paper UI</button>
         </div>
         <div class="toolbar-group">
             <button onclick="spawnNode('timeline')" style="color:#2ed573;">➕ Bracket</button>
@@ -123,6 +128,7 @@
         <div class="toolbar-group">
             <button onclick="setZoom(0.1)">🔍+</button>
             <button onclick="setZoom(-0.1)">🔍-</button>
+            <button id="fit-timeline-btn" onclick="fitTimelineView()">⌂ Fit Timeline</button>
         </div>
         <div class="toolbar-group">
             <button id="btn-layout-toggle" class="btn-purple" onclick="toggleLayoutMode()">🔄 Vertical Mode</button>
@@ -141,6 +147,8 @@
             <div id="marquee-box"></div>
         </div>
     </div>
+
+    <button id="paper-fab" type="button" onclick="togglePaperPanel()" title="Paper settings">📄</button>
 
     <div id="paper-trace-panel">
         <div id="paper-trace-panel-header">
@@ -494,7 +502,27 @@
             let yearColor = appState.settings.axisYearColor || '#7f8c8d';
             let yearSize = appState.settings.axisYearFontSize || 14;
             
-            document.querySelectorAll('.year-marker, .year-label, .guideline, #grid-container-box').forEach(e => e.remove());
+            document.querySelectorAll('.year-marker, .year-label, .guideline, .axis-band, #grid-container-box').forEach(e => e.remove());
+
+            // Automatic month guides spanning the working area.
+            if (appState.settings.layoutMode === 'horizontal') {
+                for (let y = YEAR_START; y < YEAR_END; y++) {
+                    const band = document.createElement('div');
+                    band.className = 'axis-band';
+                    band.style.left = calculatePos(y) + 'px';
+                    band.style.top = (AXIS_Y - 420) + 'px';
+                    band.style.width = PX_PER_YEAR + 'px';
+                    band.style.height = '900px';
+                    if ((y - YEAR_START) % 2 === 0) band.style.background = 'rgba(30,144,255,.025)';
+                    board.appendChild(band);
+                    for (let m=1; m<12; m++) {
+                        const g=document.createElement('div'); g.className='guideline month-guide';
+                        g.style.left=calculatePos(y+m/12)+'px'; g.style.top=(AXIS_Y-420)+'px'; g.style.height='900px'; g.style.width='0';
+                        g.style.borderLeft=(m%3===0?'1px dashed rgba(47,53,66,.16)':'1px solid rgba(47,53,66,.07)');
+                        board.appendChild(g);
+                    }
+                }
+            }
             
             if (appState.settings.layoutMode === 'horizontal') {
                 centralAxis.style.top = AXIS_Y + 'px'; centralAxis.style.left = '50px';
@@ -561,6 +589,21 @@
             }
         }
 
+        function fitTimelineView() {
+            if (!appState.nodes.length) return;
+            zoomLevel = 1.0;
+            board.style.transform = 'scale(1)';
+            // Show the actual portfolio rows around the central axis instead of empty canvas.
+            if (appState.settings.layoutMode === 'horizontal') {
+                const minX = Math.max(0, calculatePos(YEAR_START) - 80);
+                container.scrollLeft = minX;
+                container.scrollTop = Math.max(0, AXIS_Y - Math.round(container.clientHeight * 0.48));
+            } else {
+                container.scrollLeft = Math.max(0, AXIS_X - Math.round(container.clientWidth * 0.48));
+                container.scrollTop = Math.max(0, calculatePos(YEAR_END) - 80);
+            }
+        }
+
         function initApp() {
             appState.nodes = defaultData.map(d => {
                 let cross = d.boxY ? (d.boxY - AXIS_Y) : 0;
@@ -589,7 +632,7 @@
             rebuildCanvas(); 
             updatePaperGuide(); 
             makeModalsDraggable();
-            container.scrollLeft = calculatePos(2011) - 100; container.scrollTop = AXIS_Y - (container.offsetHeight / 2);
+            requestAnimationFrame(() => fitTimelineView());
         }
 
         // 🌟 DYNAMIC RENDERING SORT FOR Z-INDEX (Longest Blocks rendered first in background) 🌟
@@ -1048,12 +1091,9 @@
             if(scalePaper) { let dx = (e.clientX - pX) / zoomLevel; document.getElementById('paper-scale').value = Math.max(0.5, (pStartW + dx) / pbBaseW); updatePaperGuide(); }
         });
         document.addEventListener('mouseup', () => { dragPanel = dragPaper = scalePaper = false; });
-        function togglePaperPanel() { pPanel.style.display = pPanel.style.display === 'none' ? 'flex' : 'none'; }
-        function updatePaperGuide() {
-            if (!document.getElementById('toggle-paper').checked) { pBox.style.display = 'none'; return; }
-            let s = document.getElementById('paper-size').value, o = document.getElementById('paper-orientation').value, scale = parseFloat(document.getElementById('paper-scale').value);
-            let w = (s==='a4')?827:850, h = (s==='a4')?1169:1100; if (s==='legal') h = 1400; if (o==='landscape') { let t=w; w=h; h=t; }
-            pBox.style.width = (w * scale) + 'px'; pBox.style.height = (h * scale) + 'px'; document.getElementById('paper-guide-title').innerText = `${s.toUpperCase()} ${o} @ ${scale.toFixed(1)}x`; pBox.style.display = 'block';
+        function togglePaperPanel() {
+            const panel = document.getElementById('paper-trace-panel');
+            panel.style.display = (panel.style.display === 'flex') ? 'none' : 'flex';
         }
 
         // PANNING
